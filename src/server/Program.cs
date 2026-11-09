@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using draw_and_guess.auth;
 using draw_and_guess.rooms;
 using draw_and_guess.gameplay;

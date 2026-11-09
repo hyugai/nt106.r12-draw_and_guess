@@ -261,7 +261,6 @@ EOF
 
 ## step-12
 ```bash
-## step-12
 printf 'MSSQL_SA_PASSWORD=Aa1!%s\nJWT_SECRET=%s\n' \
     "$(openssl rand -hex 16)" \
     "$(openssl rand -hex 32)" > .env
@@ -281,8 +280,29 @@ tests/
 EOF
 ```
 
+```bash
+docker compose up -d --build
+
+docker compose ps
+
+docker compose logs -f server
+```
+```bash
+curl http://localhost:8080/health
+
+docker compose exec sqlserver sh -c \
+    '/opt/mssql-tools18/bin/sqlcmd \
+    -S localhost \
+    -U sa \
+    -P "$MSSQL_SA_PASSWORD" \
+    -C -Q "SELECT @@VERSION"'
+```
+
 ## step-13
 ```bash
+dotnet add src/server package Microsoft.Data.SqlClient
+
+sed -i "1i using Microsoft.Data.SqlClient;" src/server/Program.cs
 ```
 
 ```bash
