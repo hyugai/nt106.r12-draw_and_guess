@@ -120,7 +120,7 @@ partial class FormRoom
         lblRoomCode.Name = "lblRoomCode";
         lblRoomCode.Size = new Size(148, 30);
         lblRoomCode.TabIndex = 0;
-        lblRoomCode.Text = "Phòng: ABC123";
+        lblRoomCode.Text = "Phòng: abc123";
         lblRoomCode.TextAlign = ContentAlignment.MiddleLeft;
 
         // 
@@ -346,6 +346,7 @@ partial class FormRoom
         Name = "FormRoom";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Draw & Guess — Phòng chơi";
+        WindowState = FormWindowState.Maximized;
         pnlTop.ResumeLayout(false);
         pnlTop.PerformLayout();
         pnlProfile.ResumeLayout(false);

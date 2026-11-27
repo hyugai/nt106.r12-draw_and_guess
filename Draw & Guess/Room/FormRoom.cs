@@ -9,7 +9,7 @@ namespace Draw___Guess.Room;
 
 public partial class FormRoom : Form
 {
-    private string _roomCode = "ABC123";
+    private string _roomCode = "abc123";
     private bool _isHost = true;
     private bool _inGame;
     private RoomSettings _currentSettings = new();
@@ -36,14 +36,14 @@ public partial class FormRoom : Form
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public IGameService GameService { get; set; } = new MockGameService();
 
-    [Category("DrawGuess"), DefaultValue("ABC123")]
+    [Category("DrawGuess"), DefaultValue("abc123")]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public string RoomCode
     {
         get => _roomCode;
         set
         {
-            _roomCode = string.IsNullOrWhiteSpace(value) ? "ABC123" : value.Trim().ToUpperInvariant();
+            _roomCode = string.IsNullOrWhiteSpace(value) ? "abc123" : value.Trim().ToLowerInvariant();
             lblRoomCode.Text = $"Phòng: {_roomCode}";
         }
     }
@@ -99,22 +99,8 @@ public partial class FormRoom : Form
         RoomService.ChatReceived += OnChatReceived;
         GameService.StrokeReceived += OnStrokeReceived;
 
-        if (RoomService is NetworkBackend net)
-        {
-            net.RoundStarted += OnNetworkRoundStarted;
-            net.DrawerWordReceived += OnNetworkDrawerWordReceived;
-            net.TimerTicked += OnNetworkTimerTicked;
-            net.RoundEnded += OnNetworkRoundEnded;
-            net.CanvasCleared += OnNetworkCanvasCleared;
-        }
-
         chatBox.MessageSubmitted += OnChatMessageSubmitted;
         ucGameBoard.Canvas.StrokeCompleted += s => GameService.SendStroke(s);
-        ucGameBoard.Canvas.ClearRequested += () =>
-        {
-            if (RoomService is NetworkBackend netClient && netClient.IsConnected)
-                _ = netClient.ClearCanvasAsync();
-        };
 
         if (RoomService.CurrentPlayers.Count > 0)
         {
@@ -147,17 +133,7 @@ public partial class FormRoom : Form
             RoomService.ChatReceived -= OnChatReceived;
             GameService.StrokeReceived -= OnStrokeReceived;
 
-            if (RoomService is NetworkBackend net)
-            {
-                net.RoundStarted -= OnNetworkRoundStarted;
-                net.DrawerWordReceived -= OnNetworkDrawerWordReceived;
-                net.TimerTicked -= OnNetworkTimerTicked;
-                net.RoundEnded -= OnNetworkRoundEnded;
-                net.CanvasCleared -= OnNetworkCanvasCleared;
-                if (net.IsConnected && !string.IsNullOrEmpty(net.CurrentRoomId))
-                    _ = net.LeaveRoomAsync();
-            }
-            else if (RoomService is MockRoomService mockRoom)
+            if (RoomService is MockRoomService mockRoom)
             {
                 mockRoom.LeaveRoom();
             }
@@ -252,12 +228,6 @@ public partial class FormRoom : Form
         }
 
         _currentSettings = settings;
-        if (RoomService is NetworkBackend net && net.IsConnected)
-        {
-            await net.StartGameAsync();
-            return;
-        }
-
         _inGame = true;
         lblTime.Text = $"{settings.DrawTimeSeconds}s";
         lblRound.Text = $"Vòng 1/{settings.Rounds}";
@@ -269,89 +239,43 @@ public partial class FormRoom : Form
         ucPlayerList.SetPlayers(_currentPlayers, showScores: true);
     }
 
-    private void OnNetworkRoundStarted(Models.RoundStartPayload rs)
-    {
-        if (InvokeRequired)
-        {
-            BeginInvoke(() => OnNetworkRoundStarted(rs));
-            return;
-        }
-        _inGame = true;
-        ucRoomSettings.Visible = false;
-        ucGameBoard.Visible = true;
-        lblTime.Text = $"{rs.TimeSec}s";
-
-        bool isDrawer = rs.DrawerName.Equals(Username, StringComparison.OrdinalIgnoreCase);
-        ucGameBoard.SetDrawerName(rs.DrawerName);
-        if (!isDrawer)
-        {
-            ucGameBoard.SetState(HintMode.GuesserHint, rs.Hint, isDrawer: false, chatBox: chatBox);
-        }
-    }
-
-    private void OnNetworkDrawerWordReceived(string word)
-    {
-        if (InvokeRequired)
-        {
-            BeginInvoke(() => OnNetworkDrawerWordReceived(word));
-            return;
-        }
-        ucGameBoard.SetState(HintMode.DrawerWord, word, isDrawer: true, chatBox: chatBox);
-    }
-
-    private void OnNetworkTimerTicked(int remaining)
-    {
-        if (InvokeRequired)
-        {
-            BeginInvoke(() => OnNetworkTimerTicked(remaining));
-            return;
-        }
-        lblTime.Text = $"{remaining}s";
-    }
-
-    private void OnNetworkRoundEnded(Models.RoundEndPayload re)
-    {
-        if (InvokeRequired)
-        {
-            BeginInvoke(() => OnNetworkRoundEnded(re));
-            return;
-        }
-        chatBox.AddMessage(new ChatMessage
-        {
-            Sender = "Hệ thống",
-            Text = $"Hết vòng! Từ đúng là: {re.Word}",
-            IsSystem = true
-        });
-    }
-
-    private void OnNetworkCanvasCleared()
-    {
-        if (InvokeRequired)
-        {
-            BeginInvoke(OnNetworkCanvasCleared);
-            return;
-        }
-        ucGameBoard.Canvas.Clear();
-    }
-
     private void BtnSettings_Click(object? sender, EventArgs e)
     {
         if (IsDesign || !_isHost) return;
         bool showSettings = !ucRoomSettings.Visible;
-        ucRoomSettings.Visible = showSettings;
-        ucGameBoard.Visible = !showSettings;
-        if (showSettings)
+        pnlCenter.SuspendLayout();
+        try
         {
-            ucRoomSettings.Show();
+            if (showSettings)
+            {
+                ucRoomSettings.BringToFront();
+            }
+            ucRoomSettings.Visible = showSettings;
+            ucGameBoard.Visible = !showSettings;
+        }
+        finally
+        {
+            pnlCenter.ResumeLayout(true);
         }
     }
 
     private void UcRoomSettings_CloseClicked()
     {
         if (IsDesign) return;
-        ucRoomSettings.Visible = false;
-        ucGameBoard.Visible = true;
+        pnlCenter.SuspendLayout();
+        try
+        {
+            ucGameBoard.BringToFront();
+            ucGameBoard.Visible = true;
+            ucRoomSettings.Visible = false;
+        }
+        finally
+        {
+            pnlCenter.ResumeLayout(true);
+        }
     }
+
+    private bool _isLeavingRoom;
 
     private void BtnLeave_Click(object? sender, EventArgs e)
     {
@@ -364,7 +288,27 @@ public partial class FormRoom : Form
 
         if (res == DialogResult.Yes)
         {
+            _isLeavingRoom = true;
             Close();
         }
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!IsDesign && !_isLeavingRoom && e.CloseReason == CloseReason.UserClosing)
+        {
+            var res = MessageBox.Show(
+                "Bạn có chắc chắn muốn thoát ứng dụng?",
+                "Xác nhận thoát",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (res != DialogResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
+            Application.Exit();
+        }
+        base.OnFormClosing(e);
     }
 }

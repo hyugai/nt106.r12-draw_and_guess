@@ -67,7 +67,7 @@ partial class FormHome
         pnlTop.Location = new Point(0, 0);
         pnlTop.Name = "pnlTop";
         pnlTop.ShowLogo = false;
-        pnlTop.Size = new Size(1024, 178);
+        pnlTop.Size = new Size(1024, 196);
         pnlTop.TabIndex = 0;
 
         // 
@@ -86,13 +86,13 @@ partial class FormHome
         // 
         // lblTitle
         // 
-        lblTitle.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        lblTitle.Anchor = AnchorStyles.Top;
         lblTitle.BackColor = Color.Transparent;
-        lblTitle.Font = new Font("Arial", 24F, FontStyle.Bold, GraphicsUnit.Point);
+        lblTitle.Font = new Font("Arial", 36F, FontStyle.Bold, GraphicsUnit.Point);
         lblTitle.ForeColor = Color.White;
-        lblTitle.Location = new Point(240, 44);
+        lblTitle.Location = new Point(172, 38);
         lblTitle.Name = "lblTitle";
-        lblTitle.Size = new Size(544, 48);
+        lblTitle.Size = new Size(680, 66);
         lblTitle.TabIndex = 1;
         lblTitle.Text = "READY TO DRAW ?";
         lblTitle.TextAlign = ContentAlignment.MiddleCenter;
@@ -101,14 +101,14 @@ partial class FormHome
         // avatarRow
         // 
         avatarRow.Anchor = AnchorStyles.Top;
-        avatarRow.AvatarSize = 44;
+        avatarRow.AvatarSize = 62;
         avatarRow.BackColor = Color.Transparent;
         avatarRow.BorderColor = Color.White;
         avatarRow.CrownIndex = 5;
-        avatarRow.Location = new Point(302, 98);
+        avatarRow.Location = new Point(212, 108);
         avatarRow.Name = "avatarRow";
-        avatarRow.Size = new Size(420, 62);
-        avatarRow.Spacing = 8;
+        avatarRow.Size = new Size(600, 88);
+        avatarRow.Spacing = 12;
         avatarRow.TabIndex = 2;
 
         // 
@@ -226,7 +226,7 @@ partial class FormHome
         // txtRoomCode
         // 
         txtRoomCode.Anchor = AnchorStyles.Top;
-        txtRoomCode.AutoUpperCase = true;
+        txtRoomCode.AutoUpperCase = false;
         txtRoomCode.BackColor = Color.Transparent;
         txtRoomCode.BorderColor = Color.FromArgb(201, 196, 255);
         txtRoomCode.CornerRadius = 14;
@@ -274,8 +274,8 @@ partial class FormHome
         // 
         lblStatusError.Anchor = AnchorStyles.Top;
         lblStatusError.BackColor = Color.Transparent;
-        lblStatusError.Font = new Font("Arial", 9F, FontStyle.Regular, GraphicsUnit.Point);
-        lblStatusError.ForeColor = Color.FromArgb(220, 38, 38);
+        lblStatusError.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
+        lblStatusError.ForeColor = Color.FromArgb(200, 16, 46);
         lblStatusError.Location = new Point(170, 192);
         lblStatusError.Name = "lblStatusError";
         lblStatusError.Size = new Size(380, 24);
@@ -309,6 +309,7 @@ partial class FormHome
         Name = "FormHome";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Draw & Guess — Trang chủ";
+        WindowState = FormWindowState.Maximized;
         pnlTop.ResumeLayout(false);
         pnlTop.PerformLayout();
         pnlProfile.ResumeLayout(false);

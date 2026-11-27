@@ -46,11 +46,11 @@ partial class FormAuth
         // 
         this.lblLogo.Anchor = System.Windows.Forms.AnchorStyles.Top;
         this.lblLogo.BackColor = System.Drawing.Color.Transparent;
-        this.lblLogo.Font = new System.Drawing.Font("Segoe UI", 26F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point);
+        this.lblLogo.Font = new System.Drawing.Font("Segoe UI", 36F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point);
         this.lblLogo.ForeColor = System.Drawing.Color.White;
-        this.lblLogo.Location = new System.Drawing.Point(282, 18);
+        this.lblLogo.Location = new System.Drawing.Point(172, 16);
         this.lblLogo.Name = "lblLogo";
-        this.lblLogo.Size = new System.Drawing.Size(460, 48);
+        this.lblLogo.Size = new System.Drawing.Size(680, 66);
         this.lblLogo.TabIndex = 0;
         this.lblLogo.Text = "DRAW AND GUESS";
         this.lblLogo.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
@@ -58,25 +58,23 @@ partial class FormAuth
         // avatarRow
         // 
         this.avatarRow.Anchor = System.Windows.Forms.AnchorStyles.Top;
-        this.avatarRow.AvatarSize = 44;
+        this.avatarRow.AvatarSize = 62;
         this.avatarRow.BackColor = System.Drawing.Color.Transparent;
         this.avatarRow.BorderColor = System.Drawing.Color.White;
         this.avatarRow.CrownIndex = 5;
-        this.avatarRow.Location = new System.Drawing.Point(302, 64);
+        this.avatarRow.Location = new System.Drawing.Point(212, 88);
         this.avatarRow.Name = "avatarRow";
-        this.avatarRow.Size = new System.Drawing.Size(420, 60);
-        this.avatarRow.Spacing = 8;
+        this.avatarRow.Size = new System.Drawing.Size(600, 88);
+        this.avatarRow.Spacing = 12;
         this.avatarRow.TabIndex = 1;
         // 
         // pnlHost
         // 
-        this.pnlHost.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom)
-            | System.Windows.Forms.AnchorStyles.Left)
-            | System.Windows.Forms.AnchorStyles.Right)));
+        this.pnlHost.Dock = System.Windows.Forms.DockStyle.Fill;
         this.pnlHost.BackColor = System.Drawing.Color.Transparent;
-        this.pnlHost.Location = new System.Drawing.Point(0, 126);
+        this.pnlHost.Location = new System.Drawing.Point(0, 0);
         this.pnlHost.Name = "pnlHost";
-        this.pnlHost.Size = new System.Drawing.Size(1024, 450);
+        this.pnlHost.Size = new System.Drawing.Size(1024, 576);
         this.pnlHost.TabIndex = 2;
         // 
         // FormAuth
@@ -90,6 +88,7 @@ partial class FormAuth
         this.Name = "FormAuth";
         this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         this.Text = "Draw & Guess — Đăng nhập";
+        this.WindowState = System.Windows.Forms.FormWindowState.Maximized;
         this.doodleBg.ResumeLayout(false);
         this.ResumeLayout(false);
     }

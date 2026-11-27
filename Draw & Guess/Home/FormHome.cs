@@ -62,10 +62,20 @@ public partial class FormHome : Form
 
     private void CenterBodyPanel()
     {
-        int availTop = pnlTop.Bottom;
-        int availH = Math.Max(0, ClientSize.Height - availTop);
-        int x = Math.Max(16, (ClientSize.Width - pnlBody.Width) / 2);
-        int y = availTop + Math.Max(12, (availH - pnlBody.Height) / 2);
+        int w = ClientSize.Width;
+        int h = ClientSize.Height;
+        int headerH = lblTitle.Height + 6 + avatarRow.Height;
+        int gap = Math.Clamp((h - headerH - pnlBody.Height) / 10, 16, 36);
+        int totalH = headerH + gap + pnlBody.Height;
+        int headerOffset = Math.Clamp(h / 16, 16, 44);
+        int topY = Math.Max(42, (h - totalH) / 2 - headerOffset);
+
+        lblTitle.Location = new Point((w - lblTitle.Width) / 2, topY);
+        avatarRow.Location = new Point((w - avatarRow.Width) / 2, lblTitle.Bottom + 6);
+        pnlTop.Height = avatarRow.Bottom + 8;
+
+        int x = Math.Max(16, (w - pnlBody.Width) / 2);
+        int y = Math.Max(avatarRow.Bottom + 16, avatarRow.Bottom + gap + headerOffset / 2);
         pnlBody.Location = new Point(x, y);
     }
 
@@ -107,7 +117,7 @@ public partial class FormHome : Form
     private async void BtnJoin_Click(object? sender, EventArgs e)
     {
         if (IsDesign) return;
-        string code = txtRoomCode.ActualText.Trim().ToUpperInvariant();
+        string code = txtRoomCode.ActualText.Trim().ToLowerInvariant();
         if (code.Length != 6)
         {
             lblStatusError.Text = "Mã phòng phải gồm đúng 6 ký tự.";
@@ -155,10 +165,32 @@ public partial class FormHome : Form
         }
     }
 
+    private bool _isLoggingOut;
+
     private void BtnLogout_Click(object? sender, EventArgs e)
     {
         if (IsDesign) return;
+        _isLoggingOut = true;
         LogoutRequested?.Invoke();
         Close();
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!IsDesign && !_isLoggingOut && e.CloseReason == CloseReason.UserClosing)
+        {
+            var res = MessageBox.Show(
+                "Bạn có chắc chắn muốn thoát ứng dụng?",
+                "Xác nhận thoát",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (res != DialogResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
+            Application.Exit();
+        }
+        base.OnFormClosing(e);
     }
 }

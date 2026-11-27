@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -8,6 +8,17 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="GiaoDien\**" />
+    <EmbeddedResource Remove="GiaoDien\**" />
+    <Compile Remove="Controls\GameCanvasPanel.cs;Controls\AuthHeader.cs;Controls\ChatPanel.cs;Controls\PlayerListPanel.cs;Controls\AvatarIcon.cs;Controls\RoundedCheckBox.cs;Controls\RoundedTextBox.cs" />
+    <EmbeddedResource Remove="Controls\AuthHeader.resx;Controls\ChatPanel.resx" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Avatars\*.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <Compile Update="Properties\Resources.Designer.cs">

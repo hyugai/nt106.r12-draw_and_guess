@@ -21,28 +21,30 @@ public partial class UcRoomSettings : UserControl
         InitializeComponent();
         DoubleBuffered = true;
 
-        ConfigureDropBox(cboMaxPlayers, 5); // 8 người
+        ConfigureDropBox(cboMaxPlayers, 5, allowTyping: true); // 8 người
         ConfigureDropBox(cboLanguage, 0);   // Tiếng Việt
         ConfigureDropBox(cboDrawTime, 1);   // 80 giây
-        ConfigureDropBox(cboRounds, 1);     // 3 vòng
+        ConfigureDropBox(cboRounds, 1, allowTyping: true);     // 3 vòng
         ConfigureDropBox(cboMode, 0);       // Bình thường
-        ConfigureDropBox(cboWordCount, 1);  // 3 từ
         ConfigureDropBox(cboHints, 2);      // 2 gợi ý
 
         btnClose.Click += (s, e) => CloseClicked?.Invoke();
         btnCreate.Click += BtnCreate_Click;
     }
 
-    private void ConfigureDropBox(ComboBox cbo, int defaultIndex)
+    private void ConfigureDropBox(ComboBox cbo, int defaultIndex, bool allowTyping = false)
     {
-        cbo.DropDownStyle = ComboBoxStyle.DropDownList;
+        cbo.DropDownStyle = allowTyping ? ComboBoxStyle.DropDown : ComboBoxStyle.DropDownList;
         cbo.FlatStyle = FlatStyle.Flat;
-        cbo.DrawMode = DrawMode.OwnerDrawFixed;
-        cbo.ItemHeight = 24;
         cbo.Font = new Font("Arial", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
         cbo.BackColor = Color.FromArgb(238, 235, 255);
         cbo.ForeColor = Color.FromArgb(42, 42, 122);
-        cbo.DrawItem += DropBox_DrawItem;
+        if (!allowTyping)
+        {
+            cbo.DrawMode = DrawMode.OwnerDrawFixed;
+            cbo.ItemHeight = 24;
+            cbo.DrawItem += DropBox_DrawItem;
+        }
 
         if (cbo.SelectedIndex < 0 && defaultIndex >= 0 && defaultIndex < cbo.Items.Count)
         {
@@ -100,7 +102,6 @@ public partial class UcRoomSettings : UserControl
             cboDrawTime.Enabled = value;
             cboRounds.Enabled = value;
             cboMode.Enabled = value;
-            cboWordCount.Enabled = value;
             cboHints.Enabled = value;
             txtCustomWords.Enabled = value;
             chkOnlyCustom.Enabled = value;
@@ -158,12 +159,12 @@ public partial class UcRoomSettings : UserControl
     {
         return new RoomSettings
         {
-            MaxPlayers = ParseLeadingInt(cboMaxPlayers.SelectedItem?.ToString(), 8),
+            MaxPlayers = Math.Max(1, ParseLeadingInt(cboMaxPlayers.Text, 8)),
             Language = cboLanguage.SelectedItem?.ToString() ?? "Tiếng Việt",
             DrawTimeSeconds = ParseLeadingInt(cboDrawTime.SelectedItem?.ToString(), 80),
-            Rounds = ParseLeadingInt(cboRounds.SelectedItem?.ToString(), 3),
+            Rounds = Math.Max(1, ParseLeadingInt(cboRounds.Text, 3)),
             GameMode = cboMode.SelectedItem?.ToString() ?? "Bình thường",
-            WordCount = ParseLeadingInt(cboWordCount.SelectedItem?.ToString(), 3),
+            WordCount = 3,
             HintsCount = ParseLeadingInt(cboHints.SelectedItem?.ToString(), 2),
             CustomWords = txtCustomWords.ActualText.Trim(),
             OnlyCustomWords = chkOnlyCustom.Checked

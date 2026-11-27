@@ -8,10 +8,33 @@ namespace Draw___Guess.Auth;
 
 public partial class UcForgotEmail : UserControl
 {
+    private readonly System.Windows.Forms.Label lblError;
+
     public UcForgotEmail()
     {
         InitializeComponent();
+        lblError = new System.Windows.Forms.Label
+        {
+            BackColor = System.Drawing.Color.Transparent,
+            Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+            ForeColor = System.Drawing.Color.FromArgb(200, 16, 46),
+            Location = new System.Drawing.Point(36, 174),
+            Size = new System.Drawing.Size(388, 20),
+            TextAlign = System.Drawing.ContentAlignment.MiddleCenter
+        };
+        bubblePanel.Controls.Add(lblError);
+        lblError.BringToFront();
+        Load += (_, _) => PositionErrorLabel();
+        bubblePanel.Layout += (_, _) => PositionErrorLabel();
+
         txtEmail.KeyDown += Input_KeyDown;
+        txtEmail.TextChanged += (_, _) => lblError.Text = string.Empty;
+    }
+
+    private void PositionErrorLabel()
+    {
+        int h = Math.Max(18, btnSendOtp.Top - txtEmail.Bottom - 4);
+        lblError.SetBounds(txtEmail.Left, txtEmail.Bottom + 2, txtEmail.Width, h);
     }
 
     protected bool IsDesign => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
@@ -40,9 +63,11 @@ public partial class UcForgotEmail : UserControl
         if (IsDesign) return;
 
         errorProvider.Clear();
+        lblError.Text = string.Empty;
         string email = txtEmail.ActualText.Trim();
         if (!IsValidEmail(email))
         {
+            lblError.Text = "Vui lòng nhập email hợp lệ.";
             errorProvider.SetError(txtEmail, "Vui lòng nhập email hợp lệ.");
             return;
         }

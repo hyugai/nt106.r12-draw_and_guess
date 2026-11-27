@@ -9,6 +9,7 @@ public partial class UcOtpReset : UserControl
 {
     private readonly string _email;
     private int _resendSeconds = 60;
+    private readonly System.Windows.Forms.Label lblError;
 
     public UcOtpReset() : this(string.Empty)
     {
@@ -18,9 +19,26 @@ public partial class UcOtpReset : UserControl
     {
         _email = email ?? string.Empty;
         InitializeComponent();
+        lblError = new System.Windows.Forms.Label
+        {
+            BackColor = System.Drawing.Color.Transparent,
+            Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+            ForeColor = System.Drawing.Color.FromArgb(200, 16, 46),
+            Location = new System.Drawing.Point(36, 282),
+            Size = new System.Drawing.Size(388, 22),
+            TextAlign = System.Drawing.ContentAlignment.MiddleCenter
+        };
+        bubblePanel.Controls.Add(lblError);
+        lblError.BringToFront();
+        Load += (_, _) => PositionErrorLabel();
+        bubblePanel.Layout += (_, _) => PositionErrorLabel();
+
         txtOtp.KeyDown += Input_KeyDown;
         txtNewPassword.KeyDown += Input_KeyDown;
         txtConfirm.KeyDown += Input_KeyDown;
+        txtOtp.TextChanged += (_, _) => lblError.Text = string.Empty;
+        txtNewPassword.TextChanged += (_, _) => lblError.Text = string.Empty;
+        txtConfirm.TextChanged += (_, _) => lblError.Text = string.Empty;
     }
 
     protected bool IsDesign => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
@@ -28,6 +46,12 @@ public partial class UcOtpReset : UserControl
     internal RoundedButton DefaultButton => btnConfirm;
 
     private FormAuth? HostForm => FindForm() as FormAuth;
+
+    private void PositionErrorLabel()
+    {
+        int h = Math.Max(18, btnConfirm.Top - txtConfirm.Bottom - 6);
+        lblError.SetBounds(txtConfirm.Left, txtConfirm.Bottom + 4, txtConfirm.Width, h);
+    }
 
     protected override void OnLoad(EventArgs e)
     {
@@ -105,27 +129,32 @@ public partial class UcOtpReset : UserControl
         if (IsDesign) return;
 
         errorProvider.Clear();
+        lblError.Text = string.Empty;
         string otp = txtOtp.ActualText.Trim();
         string newPass = txtNewPassword.ActualText;
         string confirm = txtConfirm.ActualText;
 
-        bool valid = true;
+        string? firstError = null;
         if (string.IsNullOrEmpty(otp))
         {
             errorProvider.SetError(txtOtp, "Vui lòng nhập mã OTP.");
-            valid = false;
+            firstError ??= "Vui lòng nhập mã OTP.";
         }
         if (newPass.Length < 6)
         {
             errorProvider.SetError(txtNewPassword, "Mật khẩu mới phải có ít nhất 6 ký tự.");
-            valid = false;
+            firstError ??= "Mật khẩu mới phải có ít nhất 6 ký tự.";
         }
         if (confirm != newPass)
         {
             errorProvider.SetError(txtConfirm, "Xác nhận mật khẩu không khớp.");
-            valid = false;
+            firstError ??= "Xác nhận mật khẩu không khớp.";
         }
-        if (!valid) return;
+        if (firstError != null)
+        {
+            lblError.Text = firstError;
+            return;
+        }
 
         var host = HostForm;
         if (host == null) return;
@@ -141,6 +170,7 @@ public partial class UcOtpReset : UserControl
             }
             else
             {
+                lblError.Text = "Mã OTP không hợp lệ hoặc đã hết hạn.";
                 errorProvider.SetError(txtOtp, "Mã OTP không hợp lệ hoặc đã hết hạn.");
             }
         }

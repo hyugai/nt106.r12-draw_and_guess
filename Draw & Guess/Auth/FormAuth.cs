@@ -83,8 +83,41 @@ public partial class FormAuth : Form
     {
         if (pnlHost.Controls.Count == 0) return;
         var uc = pnlHost.Controls[0];
+
+        int w = ClientSize.Width;
+        int h = ClientSize.Height;
+        int headerH = lblLogo.Height + 6 + avatarRow.Height;
+        int gap = Math.Clamp((h - headerH - uc.Height) / 10, 16, 36);
+        int totalH = headerH + gap + uc.Height;
+        int headerOffset = Math.Clamp(h / 16, 20, 48);
+        int topY = Math.Max(16, (h - totalH) / 2 - headerOffset);
+
+        lblLogo.Location = new Point((w - lblLogo.Width) / 2, topY);
+        avatarRow.Location = new Point((w - avatarRow.Width) / 2, lblLogo.Bottom + 6);
+        lblLogo.BringToFront();
+        avatarRow.BringToFront();
+
         int x = Math.Max(0, (pnlHost.ClientSize.Width - uc.Width) / 2);
-        int y = Math.Max(4, (pnlHost.ClientSize.Height - uc.Height) / 2 - 8);
+        int y = Math.Max(avatarRow.Bottom + 16, avatarRow.Bottom + gap + headerOffset / 2);
         uc.Location = new Point(x, y);
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!IsDesign && e.CloseReason == CloseReason.UserClosing)
+        {
+            var res = MessageBox.Show(
+                "Bạn có chắc chắn muốn thoát ứng dụng?",
+                "Xác nhận thoát",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (res != DialogResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
+            Application.Exit();
+        }
+        base.OnFormClosing(e);
     }
 }

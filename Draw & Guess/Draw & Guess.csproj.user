@@ -1,14 +1,68 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Compile Update="GiaoDien\1.DangNhap.cs">
+    <Compile Update="Auth\FormAuth.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Update="GiaoDien\2.DangKy.cs">
+    <Compile Update="Auth\UcForgotEmail.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Auth\UcLogin.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Auth\UcOtpReset.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Auth\UcRegister.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\AuthHeader.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\AvatarIcon.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Update="Controls\ChatBox.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\ChatPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\GameCanvasPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\PlaceholderTextBox.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\PlayerListPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\RoundedCheckBox.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Update="Controls\RoundedTextBox.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Drawing\DrawingBoard.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Drawing\DrawPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Home\FormHome.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Update="GiaoDien\3.TrangChu.cs">
+    <Compile Update="Room\FormRoom.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Room\UcGameBoard.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Room\UcPlayerList.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Room\UcRoomSettings.cs">
+      <SubType>UserControl</SubType>
     </Compile>
   </ItemGroup>
 </Project>

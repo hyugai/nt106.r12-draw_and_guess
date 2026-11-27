@@ -109,18 +109,18 @@ partial class UcRoomSettings
         tlpSettings.Controls.Add(cboRounds, 1, 3);
         tlpSettings.Controls.Add(lblMode, 0, 4);
         tlpSettings.Controls.Add(cboMode, 1, 4);
-        tlpSettings.Controls.Add(lblWordCount, 0, 5);
-        tlpSettings.Controls.Add(cboWordCount, 1, 5);
-        tlpSettings.Controls.Add(lblHints, 0, 6);
-        tlpSettings.Controls.Add(cboHints, 1, 6);
-        tlpSettings.Controls.Add(lblCustomWords, 0, 7);
-        tlpSettings.Controls.Add(pnlCustomWords, 1, 7);
+        // lblWordCount removed
+        // cboWordCount removed
+        tlpSettings.Controls.Add(lblHints, 0, 5);
+        tlpSettings.Controls.Add(cboHints, 1, 5);
+        tlpSettings.Controls.Add(lblCustomWords, 0, 6);
+        tlpSettings.Controls.Add(pnlCustomWords, 1, 6);
         tlpSettings.Dock = DockStyle.Fill;
         tlpSettings.Location = new Point(23, 60);
         tlpSettings.Margin = new Padding(4);
         tlpSettings.Name = "tlpSettings";
         tlpSettings.Padding = new Padding(0, 7, 0, 7);
-        tlpSettings.RowCount = 8;
+        tlpSettings.RowCount = 7;
         tlpSettings.RowStyles.Add(new RowStyle(SizeType.Absolute, 41F));
         tlpSettings.RowStyles.Add(new RowStyle(SizeType.Absolute, 41F));
         tlpSettings.RowStyles.Add(new RowStyle(SizeType.Absolute, 41F));
@@ -293,7 +293,7 @@ partial class UcRoomSettings
         lblWordCount.Name = "lblWordCount";
         lblWordCount.Size = new Size(251, 41);
         lblWordCount.TabIndex = 10;
-        lblWordCount.Text = "Số từ";
+        lblWordCount.Visible = false;
         lblWordCount.TextAlign = ContentAlignment.MiddleLeft;
         // 
         // cboWordCount
