@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Draw & Guess")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f055f9fd0c25a7e99ac7f853813c7e620b35772a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3fd80bc4c8a344325d67409fbd6773d35e906734")]
 [assembly: System.Reflection.AssemblyProductAttribute("Draw & Guess")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Draw & Guess")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
