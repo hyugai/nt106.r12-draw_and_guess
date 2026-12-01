@@ -1,3 +1,4 @@
+using draw_and_guess.server.hubs;
 using Microsoft.Data.SqlClient;
 using draw_and_guess.auth;
 using draw_and_guess.rooms;
@@ -48,6 +49,7 @@ if (app.Environment.IsDevelopment())
         });
     });
 }
+app.MapHub<GameHub>("/hubs/game");
 app.Run();
 
 public partial class Program { }
