@@ -343,3 +343,41 @@ LINE=$(awk '/app\.Run\(\)/ {print NR; exit}' src/server/Program.cs)
 sed -i "$((LINE - 1))r /tmp/health_check.cs" src/server/Program.cs
 rm /tmp/health_check.cs
 ```
+
+```bash
+docker compose up -d --build server
+
+curl http://localhost:8080/health/db
+```
+
+## step-14
+cat > "src/contracts/auth/auth-contracts.cs" <<EOF
+namespace draw_and_guess.contracts.auth;
+
+public sealed record LoginRequest(
+    string Username,
+    string Password
+);
+
+public sealed record RegisterRequest(
+    string Username,
+    string Password
+);
+
+public sealed record AuthResult(
+    Guid UserId,
+    string Username,
+    string AccessToken
+);
+
+public interface IAuthService
+{
+    Task<AuthResult?> LoginAsync(
+        LoginRequest request,
+        CancellationToken ct = default);
+
+    Task<AuthResult?> RegisterAsync(
+        RegisterRequest request,
+        CancellationToken ct = default);
+}
+EOF
