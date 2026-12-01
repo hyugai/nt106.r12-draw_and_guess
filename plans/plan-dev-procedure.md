@@ -83,6 +83,7 @@ done
 ```
 
 # phase-2
+## step-6
 ```bash
 for module in auth rooms gameplay history; do
     mkdir -p src/modules/${module}/internal
@@ -92,6 +93,7 @@ mkdir -p src/contracts/{auth,rooms,gameplay,history}
 mkdir -p src/server/{endpoints,hubs}
 ```
 
+## step-7
 ```bash
 for module in Auth Rooms Gameplay History; do
     cat > "src/modules/${module,,}/${module,,}-module.cs" <<EOF
@@ -111,6 +113,7 @@ EOF
 done
 ```
 
+## step-8
 ```bash
 cat > "src/server/Program.cs" <<EOF
 using draw_and_guess.auth;
@@ -144,6 +147,7 @@ public partial class Program { }
 EOF
 ```
 
+## step-9
 ```bash
 dotnet run --project src/server --urls http://localhost:8080
 
@@ -151,6 +155,7 @@ curl http://localhost:8080/health
 ```
 
 # phase-3
+## step-10
 ```bash
 cat > "src/server/Dockerfile" <<EOF
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -182,6 +187,7 @@ ENTRYPOINT ["dotnet", "server.dll"]
 EOF
 ```
 
+## step-11
 ```bash
 cat > "compose.yaml" <<EOF
 name: draw-and-guess
@@ -251,4 +257,69 @@ services:
 volumes:
   sql-data:
 EOF
+```
+
+## step-12
+```bash
+## step-12
+printf 'MSSQL_SA_PASSWORD=Aa1!%s\nJWT_SECRET=%s\n' \
+    "$(openssl rand -hex 16)" \
+    "$(openssl rand -hex 32)" > .env
+
+chmod 600 .env
+```
+
+```bash
+cat > ".dockerignore" <<EOF
+.git
+.env
+.env.*
+**/bin
+**/obj
+**/.vs
+tests/
+EOF
+```
+
+## step-13
+```bash
+```
+
+```bash
+cat << 'EOF' > /tmp/health_check.cs
+if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/health/db", async (IConfiguration config) =>
+    {
+        var connectionString = config
+            .GetConnectionString("Default");
+
+        var builder = new SqlConnectionStringBuilder(
+            connectionString)
+        {
+            InitialCatalog = "master"
+        };
+
+        await using var connection =
+            new SqlConnection(builder.ConnectionString);
+
+        await connection.OpenAsync();
+
+        await using var command =
+            new SqlCommand("SELECT 1", connection);
+
+        var result = await command.ExecuteScalarAsync();
+
+        return Results.Ok(new
+        {
+            Database = "Connected",
+            Result = result
+        });
+    });
+}
+EOF
+
+LINE=$(awk '/app\.Run\(\)/ {print NR; exit}' src/server/Program.cs)
+sed -i "$((LINE - 1))r /tmp/health_check.cs" src/server/Program.cs
+rm /tmp/health_check.cs
 ```

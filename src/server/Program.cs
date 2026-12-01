@@ -17,12 +17,36 @@ builder.Services.AddHistoryModule();
 
 var app = builder.Build();
 
-app.MapGet("/health", () => Results.Ok(new
+if (app.Environment.IsDevelopment())
 {
-    Status = "Healthy",
-    Timestamp = DateTimeOffset.UtcNow
-}));
+    app.MapGet("/health/db", async (IConfiguration config) =>
+    {
+        var connectionString = config
+            .GetConnectionString("Default");
 
+        var builder = new SqlConnectionStringBuilder(
+            connectionString)
+        {
+            InitialCatalog = "master"
+        };
+
+        await using var connection =
+            new SqlConnection(builder.ConnectionString);
+
+        await connection.OpenAsync();
+
+        await using var command =
+            new SqlCommand("SELECT 1", connection);
+
+        var result = await command.ExecuteScalarAsync();
+
+        return Results.Ok(new
+        {
+            Database = "Connected",
+            Result = result
+        });
+    });
+}
 app.Run();
 
 public partial class Program { }

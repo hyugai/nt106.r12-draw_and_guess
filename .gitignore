@@ -63,3 +63,6 @@ nunit-*.xml
 
 #
 #/plans/
+.env
+.env.*
+!.env.example
