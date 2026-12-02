@@ -19,6 +19,14 @@ builder.Services.AddHistoryModule();
 
 var app = builder.Build();
 
+// application health
+app.MapGet("/health", () => Results.Ok(new
+{
+    Status = "Healthy",
+    Timestamp = DateTimeOffset.UtcNow
+}));
+
+// database health
 if (app.Environment.IsDevelopment())
 {
     app.MapGet("/health/db", async (IConfiguration config) =>
@@ -49,7 +57,9 @@ if (app.Environment.IsDevelopment())
         });
     });
 }
+
 app.MapHub<GameHub>("/hubs/game");
+
 app.Run();
 
 public partial class Program { }
