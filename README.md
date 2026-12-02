@@ -234,13 +234,13 @@ Prerequisites: Git, matching .NET SDK, Docker Engine/Desktop with Compose v2; Wi
 ```bash
 git clone <repository-url>
 cd nt106.r12-draw_and_guess
-git switch develop
+git switch dev
 
 dotnet --version
 docker compose version
 ```
 
-If `develop` does not exist yet, the maintainer creates and pushes it from the approved foundation commit first.
+If `dev` does not exist yet, the maintainer creates and pushes it from the approved foundation commit first.
 
 Create local secrets from the template. Do not overwrite an existing `.env` or change the SQL password without coordinating with the existing database volume.
 
@@ -297,25 +297,25 @@ Do not remove the SQL volume to fix an unexplained error. `docker compose down -
 
 ## 5. Git workflow — how to add a feature
 
-`main` is the stable release branch; `develop` is the integration branch. The five assigned feature branches are the initial implementation branches, not permanent parallel versions of the application. Merge them through reviewed pull requests, then use short-lived feature/fix branches from the latest `develop`.
+`main` is the stable release branch; `dev` is the integration branch. The five assigned feature branches are the initial implementation branches, not permanent parallel versions of the application. Merge them through reviewed pull requests, then use short-lived feature/fix branches from the latest `dev`.
 
 ```mermaid
 flowchart LR
-    A[Latest develop] --> B[Feature branch]
+    A[Latest dev] --> B[Feature branch]
     B --> C[Implement small change]
     C --> D[Build and test]
     D --> E[Commit and push]
-    E --> F[Pull request to develop]
+    E --> F[Pull request to dev]
     F --> G[Review and integration tests]
-    G --> H[Merge develop]
+    G --> H[Merge dev]
     H --> I[Release to main after full validation]
 ```
 
 ### Example: implement login on `feature/auth`
 
 ```bash
-git switch develop
-git pull --ff-only origin develop
+git switch dev
+git pull --ff-only origin dev
 git switch -c feature/auth
 ```
 
@@ -340,16 +340,16 @@ git commit -m "feat(auth): implement username and password login"
 git push -u origin feature/auth
 ```
 
-Open a pull request targeting **develop**, not main. Before merging, incorporate changes from develop:
+Open a pull request targeting **dev**, not main. Before merging, incorporate changes from dev:
 
 ```bash
 git fetch origin
-git merge origin/develop
+git merge origin/dev
 # Resolve conflicts with the relevant module owner, then rerun tests.
 git push
 ```
 
-Use `git merge` for shared feature branches to avoid rewriting teammates' history. Never force-push a shared branch without agreement. For subsequent work, create a new branch such as `feature/auth-login-validation` or `fix/gameplay-duplicate-score` from the updated develop branch.
+Use `git merge` for shared feature branches to avoid rewriting teammates' history. Never force-push a shared branch without agreement. For subsequent work, create a new branch such as `feature/auth-login-validation` or `fix/gameplay-duplicate-score` from the updated dev branch.
 
 ### Pull request template
 
@@ -559,6 +559,6 @@ For the final multi-server requirement, the proposed approach is room-based allo
 - [ ] No sensitive data or hardcoded secrets committed.
 - [ ] Database migrations and protocol changes are documented and reviewed.
 - [ ] Client integration verified for user-facing functionality.
-- [ ] Pull request reviewed and merged into `develop`.
+- [ ] Pull request reviewed and merged into `dev`.
 
 Only release to `main` after the integrated system passes the agreed end-to-end checks.
