@@ -5,6 +5,8 @@ using draw_and_guess.rooms;
 using draw_and_guess.gameplay;
 using draw_and_guess.history;
 
+using draw_and_guess.contracts.history;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // transport
@@ -56,6 +58,30 @@ if (app.Environment.IsDevelopment())
             Result = result
         });
     });
+}
+
+// test event communication
+if (app.Environment.IsDevelopment())
+{
+    app.MapPost("/debug/match",
+        async (IMatchEventPublisher publisher) =>
+        {
+            var match = new MatchCompletedEvent(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                DateTimeOffset.UtcNow,
+                new[]
+                {
+                    new MatchPlayerResult(
+                        Guid.NewGuid(),
+                        "player01",
+                        100)
+                });
+
+            await publisher.PublishAsync(match);
+
+            return Results.Accepted();
+        });
 }
 
 app.MapHub<GameHub>("/hubs/game");

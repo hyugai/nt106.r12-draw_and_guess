@@ -193,5 +193,3 @@ docker compose up -d --build server
 
 curl http://localhost:8080/health/db
 ```
-
-

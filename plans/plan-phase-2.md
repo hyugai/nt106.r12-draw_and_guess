@@ -2,7 +2,7 @@
 ## step-6
 ```bash
 for module in auth rooms gameplay history; do
-    mkdir -p src/modules/${module}/internal
+    mkdir -p src/modules/${module}/implementation
 done
 
 mkdir -p src/contracts/{auth,rooms,gameplay,history}
