@@ -60,7 +60,6 @@ nunit-*.xml
 .vs/
 *.csproj.user
 *.suo
-
 #
 /plans/
 .env
