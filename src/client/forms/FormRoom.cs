@@ -175,8 +175,40 @@ public partial class FormRoom : Form
             AvatarBgColor = self.AvatarBgColor;
         }
         ucPlayerList.SetPlayers(players, showScores: _inGame);
+        SyncCurrentDrawer(players);
         SyncRoomHeader(_currentSettings);
         ucRoomSettings.UpdatePlayerCount(players.Count);
+    }
+
+    private void SyncCurrentDrawer(IReadOnlyList<PlayerInfo> players)
+    {
+        var activeDrawer = players.FirstOrDefault(p => p.IsDrawing);
+        if (activeDrawer != null && !string.IsNullOrWhiteSpace(activeDrawer.Name))
+        {
+            _currentDrawerName = activeDrawer.Name;
+            ucGameBoard.SetDrawerName(activeDrawer.Name);
+            return;
+        }
+
+        if (!_inGame)
+        {
+            _currentDrawerName = string.Empty;
+            ucGameBoard.SetDrawerName(string.Empty);
+        }
+        else if (!string.IsNullOrWhiteSpace(_currentDrawerName))
+        {
+            ucGameBoard.SetDrawerName(_currentDrawerName);
+        }
+    }
+
+    private string ResolveCurrentDrawerName(string fallback)
+    {
+        string? activeDrawer = _currentPlayers.FirstOrDefault(p => p.IsDrawing)?.Name;
+        if (!string.IsNullOrWhiteSpace(activeDrawer))
+            return activeDrawer;
+        if (!string.IsNullOrWhiteSpace(_currentDrawerName))
+            return _currentDrawerName;
+        return fallback;
     }
 
     private void SyncRoomHeader(RoomSettings settings)
@@ -289,7 +321,7 @@ public partial class FormRoom : Form
         {
             ucPlayerList.SetPlayers(_currentPlayers, showScores: true);
         }
-        string drawerName = !string.IsNullOrWhiteSpace(_currentDrawerName) ? _currentDrawerName : Username;
+        string drawerName = ResolveCurrentDrawerName(Username);
         ucGameBoard.SetDrawerRound(payload, drawerName, chatBox);
     }
 
@@ -310,10 +342,7 @@ public partial class FormRoom : Form
         {
             ucPlayerList.SetPlayers(_currentPlayers, showScores: true);
         }
-        string? activeDrawer = _currentPlayers.FirstOrDefault(p => p.IsDrawing)?.Name;
-        string drawerName = !string.IsNullOrWhiteSpace(activeDrawer)
-            ? activeDrawer
-            : (!string.IsNullOrWhiteSpace(_currentDrawerName) ? _currentDrawerName : "Người vẽ");
+        string drawerName = ResolveCurrentDrawerName("Người vẽ");
         ucGameBoard.SetGuesserRound(payload, drawerName, chatBox);
     }
 

@@ -73,7 +73,7 @@ partial class UcGameBoard
         hintPill.CornerRadius = 21;
         hintPill.Dock = DockStyle.Top;
         hintPill.DrawShadow = false;
-        hintPill.DrawerText = "Nhóm 6 đang vẽ…";
+        hintPill.DrawerText = "Đang chờ…";
         hintPill.FillColor = Color.FromArgb(47, 46, 148);
         hintPill.Font = new Font("Arial", 10F, FontStyle.Bold, GraphicsUnit.Point);
         hintPill.ForeColor = Color.White;

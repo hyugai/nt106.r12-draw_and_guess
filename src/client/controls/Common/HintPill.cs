@@ -18,7 +18,7 @@ public enum HintMode
 [ToolboxItem(true)]
 public class HintPill : RoundedPanel
 {
-    private string _drawerText = "Nhóm 6 đang vẽ…";
+    private string _drawerText = "Đang chờ…";
     private string _hintText = "___ ___";
     private HintMode _mode = HintMode.GuesserHint;
 
@@ -33,7 +33,7 @@ public class HintPill : RoundedPanel
         Size = new Size(520, 42);
     }
 
-    [Category("DrawGuess"), DefaultValue("Nhóm 6 đang vẽ…")]
+    [Category("DrawGuess"), DefaultValue("Đang chờ…")]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public string DrawerText
     {
