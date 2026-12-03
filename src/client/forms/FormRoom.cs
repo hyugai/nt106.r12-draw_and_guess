@@ -21,6 +21,7 @@ public partial class FormRoom : Form
     public FormRoom()
     {
         InitializeComponent();
+        Draw___Guess.Theme.FontLoader.ApplyFont(this);
 
         btnLeave.Click += BtnLeave_Click;
         btnSettings.Click += BtnSettings_Click;

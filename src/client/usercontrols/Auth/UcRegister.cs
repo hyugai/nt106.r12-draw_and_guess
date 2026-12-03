@@ -13,10 +13,11 @@ public partial class UcRegister : UserControl
     public UcRegister()
     {
         InitializeComponent();
+        Draw___Guess.Theme.FontLoader.ApplyFont(this);
         lblError = new System.Windows.Forms.Label
         {
             BackColor = System.Drawing.Color.Transparent,
-            Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+            Font = Draw___Guess.Theme.FontLoader.GetFont(9F, System.Drawing.FontStyle.Bold),
             ForeColor = System.Drawing.Color.FromArgb(200, 16, 46),
             Location = new System.Drawing.Point(36, 304),
             Size = new System.Drawing.Size(388, 22),

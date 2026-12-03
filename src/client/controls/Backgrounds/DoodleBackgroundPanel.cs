@@ -73,7 +73,7 @@ public class DoodleBackgroundPanel : Panel
         int topY = 16;
         if (_showLogo)
         {
-            using var logoFont = new Font("Segoe UI", 22f, FontStyle.Bold, GraphicsUnit.Point);
+            using var logoFont = Draw___Guess.Theme.FontLoader.GetFont(22f, FontStyle.Bold);
             var logoRect = new Rectangle(0, topY, Width, 38);
             TextRenderer.DrawText(g, "DRAW & GUESS", logoFont, logoRect, Color.White,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
@@ -82,7 +82,7 @@ public class DoodleBackgroundPanel : Panel
 
         if (!string.IsNullOrWhiteSpace(_headerTitle))
         {
-            using var titleFont = new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Point);
+            using var titleFont = Draw___Guess.Theme.FontLoader.GetFont(15f, FontStyle.Bold);
             var titleRect = new Rectangle(0, topY, Width, 30);
             TextRenderer.DrawText(g, _headerTitle, titleFont, titleRect, Color.FromArgb(238, 235, 255),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
@@ -98,7 +98,7 @@ public class DoodleBackgroundPanel : Panel
             LineJoin = LineJoin.Round
         };
         using var brush = new SolidBrush(Color.FromArgb(30, 255, 255, 255));
-        using var qFont = new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Point);
+        using var qFont = Draw___Guess.Theme.FontLoader.GetFont(15f, FontStyle.Bold);
 
         var rng = new Random(42);
         int cols = (Width / 120) + 2;

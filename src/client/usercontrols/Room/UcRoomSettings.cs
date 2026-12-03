@@ -12,7 +12,7 @@ namespace Draw___Guess.Room;
 public partial class UcRoomSettings : UserControl
 {
     public const int MinPlayersToStart = 3;
-    private static readonly Font DropBoxFont = new("Arial", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
+    private static readonly Font DropBoxFont = Draw___Guess.Theme.FontLoader.GetFont(9.5F, FontStyle.Bold);
 
     private bool _isHost = true;
     private bool _isRoomCreated;
@@ -21,6 +21,7 @@ public partial class UcRoomSettings : UserControl
     public UcRoomSettings()
     {
         InitializeComponent();
+        Draw___Guess.Theme.FontLoader.ApplyFont(this);
         DoubleBuffered = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         EnableDoubleBuffer(tlpSettings);

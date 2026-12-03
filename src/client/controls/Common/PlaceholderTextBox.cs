@@ -25,6 +25,7 @@ public partial class PlaceholderTextBox : UserControl
     public PlaceholderTextBox()
     {
         InitializeComponent();
+        Draw___Guess.Theme.FontLoader.ApplyFont(this);
         DoubleBuffered = true;
         SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.UserPaint |
                  ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |

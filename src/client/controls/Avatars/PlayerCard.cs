@@ -26,7 +26,7 @@ public class PlayerCard : RoundedPanel
         BorderColor = Color.FromArgb(201, 196, 255);
         BorderWidth = 1.5f;
         ForeColor = Color.White;
-        Font = new Font("Arial", 9.5f, FontStyle.Bold, GraphicsUnit.Point);
+        Font = Draw___Guess.Theme.FontLoader.GetFont(9.5f, FontStyle.Bold);
         Size = new Size(172, 50);
     }
 

@@ -13,6 +13,7 @@ public partial class FormHome : Form
     public FormHome()
     {
         InitializeComponent();
+        Draw___Guess.Theme.FontLoader.ApplyFont(this);
 
         txtRoomCode.TextChanged += TxtRoomCode_TextChanged;
         txtRoomCode.KeyDown += TxtRoomCode_KeyDown;

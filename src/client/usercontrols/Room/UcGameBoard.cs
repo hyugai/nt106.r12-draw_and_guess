@@ -16,6 +16,7 @@ public partial class UcGameBoard : UserControl
     public UcGameBoard()
     {
         InitializeComponent();
+        Draw___Guess.Theme.FontLoader.ApplyFont(this);
         DoubleBuffered = true;
 
         _toolButtons = [tbPen, tbLine, tbEllipse, tbRect, tbFill];

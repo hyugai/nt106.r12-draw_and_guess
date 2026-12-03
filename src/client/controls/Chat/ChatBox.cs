@@ -14,6 +14,7 @@ public partial class ChatBox : UserControl
     public ChatBox()
     {
         InitializeComponent();
+        Draw___Guess.Theme.FontLoader.ApplyFont(this);
         DoubleBuffered = true;
         SetStyle(ControlStyles.SupportsTransparentBackColor, true);
         _txtInput.KeyDown += TxtInput_KeyDown;
@@ -82,7 +83,7 @@ public partial class ChatBox : UserControl
         {
             AutoSize = true,
             MaximumSize = new Size(Math.Max(80, _pnlMessages.ClientSize.Width - 14), 0),
-            Font = new Font("Arial", 9f, msg.IsCorrectGuess || msg.IsSystem ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point),
+            Font = Draw___Guess.Theme.FontLoader.GetFont(9f, msg.IsCorrectGuess || msg.IsSystem ? FontStyle.Bold : FontStyle.Regular),
             ForeColor = textColor,
             BackColor = Color.Transparent,
             Text = text,

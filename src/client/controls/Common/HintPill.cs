@@ -29,7 +29,7 @@ public class HintPill : RoundedPanel
         BorderColor = Color.FromArgb(201, 196, 255);
         BorderWidth = 1.5f;
         ForeColor = Color.White;
-        Font = new Font("Arial", 10f, FontStyle.Bold, GraphicsUnit.Point);
+        Font = Draw___Guess.Theme.FontLoader.GetFont(10f, FontStyle.Bold);
         Size = new Size(520, 42);
     }
 

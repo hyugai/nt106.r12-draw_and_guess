@@ -49,7 +49,7 @@ public class RoundedButton : Control, IButtonControl
         BackColor = Color.Transparent;
         ForeColor = Color.White;
         Cursor = Cursors.Hand;
-        Font = new Font("Arial", 10f, FontStyle.Bold, GraphicsUnit.Point);
+        Font = Draw___Guess.Theme.FontLoader.GetFont(10f, FontStyle.Bold);
         Size = new Size(140, 40);
     }
 

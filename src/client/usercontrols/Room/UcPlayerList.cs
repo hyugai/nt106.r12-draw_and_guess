@@ -16,6 +16,7 @@ public partial class UcPlayerList : UserControl
     public UcPlayerList()
     {
         InitializeComponent();
+        Draw___Guess.Theme.FontLoader.ApplyFont(this);
         DoubleBuffered = true;
 
         pnlCards.Resize += (s, e) => ResizeCards();

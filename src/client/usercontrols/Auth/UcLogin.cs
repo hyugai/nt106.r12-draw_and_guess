@@ -10,6 +10,7 @@ public partial class UcLogin : UserControl
     public UcLogin()
     {
         InitializeComponent();
+        Draw___Guess.Theme.FontLoader.ApplyFont(this);
         txtUsername.KeyDown += Input_KeyDown;
         txtPassword.KeyDown += Input_KeyDown;
         txtUsername.TextChanged += (_, _) => lblError.Text = string.Empty;

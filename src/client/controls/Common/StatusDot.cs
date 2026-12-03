@@ -19,7 +19,7 @@ public class StatusDot : Control
                  ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
         BackColor = Color.Transparent;
         ForeColor = Color.FromArgb(42, 42, 122);
-        Font = new Font("Arial", 8.5f, FontStyle.Bold, GraphicsUnit.Point);
+        Font = Draw___Guess.Theme.FontLoader.GetFont(8.5f, FontStyle.Bold);
         Size = new Size(92, 22);
     }
 

@@ -50,21 +50,7 @@ public static class ThemeColors
     public const int InputRadius   = 16;
     public const int ButtonRadius  = 16;
 
-    /// <summary>Lấy font chữ hỗ trợ đầy đủ tiếng Việt (Segoe UI / Tahoma / Arial)</summary>
-    public static Font GetFont(float size, FontStyle style = FontStyle.Regular)
-    {
-        string[] candidates = ["Segoe UI", "Tahoma", "Arial"];
-        foreach (string name in candidates)
-        {
-            try
-            {
-                var f = new Font(name, size, style, GraphicsUnit.Point);
-                if (f.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-                    return f;
-                f.Dispose();
-            }
-            catch { }
-        }
-        return new Font("Arial", size, style, GraphicsUnit.Point);
-    }
+    /// <summary>Lấy font chữ hoạt hình (Baloo 2) hỗ trợ đầy đủ tiếng Việt</summary>
+    public static Font GetFont(float size, FontStyle style = FontStyle.Regular) =>
+        Draw___Guess.Theme.FontLoader.GetFont(size, style);
 }

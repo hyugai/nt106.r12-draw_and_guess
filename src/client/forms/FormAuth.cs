@@ -12,6 +12,7 @@ public partial class FormAuth : Form
     public FormAuth()
     {
         InitializeComponent();
+        Draw___Guess.Theme.FontLoader.ApplyFont(this);
         pnlHost.Resize += (_, _) => CenterHostedControl();
     }
 
