@@ -5,14 +5,13 @@ namespace client.tests;
 public class MockAuthServiceTests
 {
     [Theory]
-    [InlineData("player1", "123456Aa", true)]
-    [InlineData("  PLAYER1  ", "123456Aa", true)]
-    [InlineData("player2", "123456Aa", true)]
-    [InlineData("nhom6", "123456Aa", true)]
-    [InlineData("player1", "wrongpass", false)]
-    [InlineData("unknown_user", "123456Aa", false)]
-    [InlineData("", "123456Aa", false)]
-    [InlineData("player1", "   ", false)]
+    [InlineData("admin", "Demo@123", true)]
+    [InlineData("  ADMIN  ", "Demo@123", true)]
+    [InlineData("client", "Demo@123", true)]
+    [InlineData("admin", "wrongpass", false)]
+    [InlineData("unknown_user", "Demo@123", false)]
+    [InlineData("", "Demo@123", false)]
+    [InlineData("admin", "   ", false)]
     public async Task LoginAsync_ReturnsExpectedResult(string user, string pass, bool expected)
     {
         var auth = new MockAuthService();
@@ -37,7 +36,7 @@ public class MockAuthServiceTests
     [InlineData("", "a@b.com", "123456")]
     [InlineData("newuser", "", "123456")]
     [InlineData("newuser", "a@b.com", "12345")]
-    [InlineData("player1", "dup@uit.edu.vn", "123456Aa")]
+    [InlineData("admin", "dup@uit.edu.vn", "Demo@123")]
     public async Task RegisterAsync_InvalidOrDuplicate_ReturnsFalse(string user, string email, string pass)
     {
         var auth = new MockAuthService();
@@ -49,7 +48,7 @@ public class MockAuthServiceTests
     public async Task SendOtpAsync_CompletesSuccessfully()
     {
         var auth = new MockAuthService();
-        await auth.SendOtpAsync("player1@uit.edu.vn");
+        await auth.SendOtpAsync("admin@uit.edu.vn");
     }
 
     [Theory]
@@ -58,7 +57,7 @@ public class MockAuthServiceTests
     public async Task ResetPasswordAsync_InvalidOtpOrShortPassword_ReturnsFalse(string otp, string newPass, bool expected)
     {
         var auth = new MockAuthService();
-        bool result = await auth.ResetPasswordAsync("player1@uit.edu.vn", otp, newPass);
+        bool result = await auth.ResetPasswordAsync("admin@uit.edu.vn", otp, newPass);
         Assert.Equal(expected, result);
     }
 

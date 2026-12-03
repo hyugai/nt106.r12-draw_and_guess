@@ -11,9 +11,8 @@ public class MockAuthService : IAuthService
 {
     private static readonly Dictionary<string, (string Password, string Email)> Accounts = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["player1"] = ("123456Aa", "player1@uit.edu.vn"),
-        ["player2"] = ("123456Aa", "player2@uit.edu.vn"),
-        ["nhom6"] = ("123456Aa", "nhom6@uit.edu.vn")
+        ["admin"] = ("Demo@123", "admin@uit.edu.vn"),
+        ["client"] = ("Demo@123", "client@uit.edu.vn"),
     };
 
     public Task<bool> LoginAsync(string user, string pass)
