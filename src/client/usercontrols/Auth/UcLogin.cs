@@ -64,15 +64,18 @@ public partial class UcLogin : UserControl
         btnLogin.Enabled = false;
         try
         {
-            bool ok = await host.AuthService.LoginAsync(user, pass);
-            if (ok)
+            var result = await host.AuthService.LoginAsync(user, pass);
+            if (IsDisposed) return;
+
+            if (result.Succeeded && result.Session != null)
             {
-                host.CompleteAuthentication(user);
+                host.CompleteAuthentication(result.Session, chkRemember.Checked);
             }
             else
             {
-                lblError.Text = "Tài khoản hoặc mật khẩu không đúng!";
-                errorProvider.SetError(txtPassword, "Tài khoản hoặc mật khẩu không đúng.");
+                string message = result.ErrorMessage ?? "Tài khoản hoặc mật khẩu không đúng!";
+                lblError.Text = message;
+                errorProvider.SetError(txtPassword, message);
             }
         }
         finally

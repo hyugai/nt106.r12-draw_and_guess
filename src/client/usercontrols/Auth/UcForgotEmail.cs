@@ -82,6 +82,10 @@ public partial class UcForgotEmail : UserControl
             await host.AuthService.SendOtpAsync(email);
             host.Navigate(new UcOtpReset(email));
         }
+        catch (NotSupportedException ex)
+        {
+            lblError.Text = ex.Message;
+        }
         finally
         {
             if (!IsDisposed)

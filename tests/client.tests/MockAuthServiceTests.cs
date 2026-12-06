@@ -15,8 +15,8 @@ public class MockAuthServiceTests
     public async Task LoginAsync_ReturnsExpectedResult(string user, string pass, bool expected)
     {
         var auth = new MockAuthService();
-        bool result = await auth.LoginAsync(user, pass);
-        Assert.Equal(expected, result);
+        var result = await auth.LoginAsync(user, pass);
+        Assert.Equal(expected, result.Succeeded);
     }
 
     [Fact]
@@ -25,8 +25,8 @@ public class MockAuthServiceTests
         var auth = new MockAuthService();
         string uniqueUser = $"user_{Guid.NewGuid():N}"[..16];
 
-        bool registered = await auth.RegisterAsync($" {uniqueUser} ", $" {uniqueUser}@uit.edu.vn ", "Pass123");
-        bool loggedIn = await auth.LoginAsync(uniqueUser, "Pass123");
+        bool registered = (await auth.RegisterAsync($" {uniqueUser} ", $" {uniqueUser}@uit.edu.vn ", "Pass123")).Succeeded;
+        bool loggedIn = (await auth.LoginAsync(uniqueUser, "Pass123")).Succeeded;
 
         Assert.True(registered);
         Assert.True(loggedIn);
@@ -40,7 +40,7 @@ public class MockAuthServiceTests
     public async Task RegisterAsync_InvalidOrDuplicate_ReturnsFalse(string user, string email, string pass)
     {
         var auth = new MockAuthService();
-        bool result = await auth.RegisterAsync(user, email, pass);
+        bool result = (await auth.RegisterAsync(user, email, pass)).Succeeded;
         Assert.False(result);
     }
 
@@ -68,10 +68,10 @@ public class MockAuthServiceTests
         string uniqueUser = $"rst_{Guid.NewGuid():N}"[..16];
         string email = $"{uniqueUser}@uit.edu.vn";
 
-        Assert.True(await auth.RegisterAsync(uniqueUser, email, "OldPass1"));
+        Assert.True((await auth.RegisterAsync(uniqueUser, email, "OldPass1")).Succeeded);
         Assert.True(await auth.ResetPasswordAsync(email, "654321", "NewPass1"));
 
-        Assert.False(await auth.LoginAsync(uniqueUser, "OldPass1"));
-        Assert.True(await auth.LoginAsync(uniqueUser, "NewPass1"));
+        Assert.False((await auth.LoginAsync(uniqueUser, "OldPass1")).Succeeded);
+        Assert.True((await auth.LoginAsync(uniqueUser, "NewPass1")).Succeeded);
     }
 }

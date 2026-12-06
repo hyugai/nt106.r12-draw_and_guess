@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Draw___Guess.Controls;
+using Draw___Guess.Session;
 
 namespace Draw___Guess.Services;
 
@@ -15,28 +16,31 @@ public class MockAuthService : IAuthService
         ["client"] = ("Demo@123", "client@uit.edu.vn"),
     };
 
-    public Task<bool> LoginAsync(string user, string pass)
+    public Task<AuthOutcome> LoginAsync(string user, string pass)
     {
         if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
-            return Task.FromResult(false);
+            return Task.FromResult(AuthOutcome.Fail("Vui lòng nhập đầy đủ tài khoản và mật khẩu."));
 
-        if (Accounts.TryGetValue(user.Trim(), out var acc))
-            return Task.FromResult(acc.Password == pass);
+        if (Accounts.TryGetValue(user.Trim(), out var acc) && acc.Password == pass)
+            return Task.FromResult(AuthOutcome.Success(CreateSession(user.Trim())));
 
-        return Task.FromResult(false);
+        return Task.FromResult(AuthOutcome.Fail("Tài khoản hoặc mật khẩu không đúng!"));
     }
 
-    public Task<bool> RegisterAsync(string user, string email, string pass)
+    public Task<AuthOutcome> RegisterAsync(string user, string email, string pass)
     {
         if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(email) || pass.Length < 6)
-            return Task.FromResult(false);
+            return Task.FromResult(AuthOutcome.Fail("Thông tin không hợp lệ."));
 
         if (Accounts.ContainsKey(user.Trim()))
-            return Task.FromResult(false);
+            return Task.FromResult(AuthOutcome.Fail("Tài khoản đã tồn tại."));
 
         Accounts[user.Trim()] = (pass, email.Trim());
-        return Task.FromResult(true);
+        return Task.FromResult(AuthOutcome.Success(CreateSession(user.Trim())));
     }
+
+    private static AuthSession CreateSession(string user) =>
+        new(Guid.NewGuid(), user, "mock-token", DateTimeOffset.UtcNow.AddHours(1));
 
     public Task SendOtpAsync(string email) => Task.CompletedTask;
 

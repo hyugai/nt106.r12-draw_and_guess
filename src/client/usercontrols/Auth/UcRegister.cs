@@ -109,15 +109,18 @@ public partial class UcRegister : UserControl
         btnRegister.Enabled = false;
         try
         {
-            bool ok = await host.AuthService.RegisterAsync(user, email, pass);
-            if (ok)
+            var result = await host.AuthService.RegisterAsync(user, email, pass);
+            if (IsDisposed) return;
+
+            if (result.Succeeded)
             {
                 host.Navigate(new UcLogin());
             }
             else
             {
-                lblError.Text = "Tài khoản đã tồn tại hoặc thông tin không hợp lệ.";
-                errorProvider.SetError(txtUsername, "Tài khoản đã tồn tại hoặc thông tin không hợp lệ.");
+                string message = result.ErrorMessage ?? "Tài khoản đã tồn tại hoặc thông tin không hợp lệ.";
+                lblError.Text = message;
+                errorProvider.SetError(txtUsername, message);
             }
         }
         finally

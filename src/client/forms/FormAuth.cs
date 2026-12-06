@@ -3,7 +3,9 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 using Draw___Guess.Home;
+using Draw___Guess.Networking;
 using Draw___Guess.Services;
+using Draw___Guess.Session;
 
 namespace Draw___Guess.Auth;
 
@@ -20,15 +22,38 @@ public partial class FormAuth : Form
 
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public IAuthService AuthService { get; set; } = new MockAuthService();
+    public IAuthService AuthService { get; set; } = CreateDefaultAuthService();
+
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public SessionStore Sessions { get; set; } = SessionStore.Shared;
 
     public event Action<string>? AuthenticatedUser;
+
+    /// <summary>
+    /// Mặc định gọi server thật. Đặt biến môi trường DRAWGUESS_USE_MOCK_AUTH=1
+    /// để dùng tài khoản giả (admin / Demo@123) khi không chạy server.
+    /// </summary>
+    public static IAuthService CreateDefaultAuthService() =>
+        Environment.GetEnvironmentVariable("DRAWGUESS_USE_MOCK_AUTH") == "1"
+            ? new MockAuthService()
+            : new HttpAuthService();
 
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
         if (IsDesign) return;
         Navigate(new UcLogin());
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (IsDesign) return;
+
+        // "Ghi nhớ đăng nhập": token còn hạn thì vào thẳng màn hình chính.
+        if (Sessions.TryRestore() is { } saved)
+            CompleteAuthentication(saved, remember: true);
     }
 
     public void Navigate(UserControl uc)
@@ -53,19 +78,21 @@ public partial class FormAuth : Form
         };
     }
 
-    internal void CompleteAuthentication(string username)
+    internal void CompleteAuthentication(AuthSession session, bool remember)
     {
-        AuthenticatedUser?.Invoke(username);
+        Sessions.SignIn(session, remember);
+        AuthenticatedUser?.Invoke(session.Username);
 
         var home = new FormHome
         {
-            CurrentUsername = username
+            CurrentUsername = session.Username
         };
 
         bool loggingOut = false;
         home.LogoutRequested += () =>
         {
             loggingOut = true;
+            Sessions.SignOut();
             home.Close();
             Show();
             Navigate(new UcLogin());
