@@ -76,6 +76,9 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+// auth: POST /api/auth/register, POST /api/auth/login
+app.MapAuthEndpoints();
+
 // game hub
 app.MapHub<GameHub>("/hubs/game");
 
