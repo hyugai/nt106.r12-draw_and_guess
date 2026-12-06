@@ -8,10 +8,8 @@ namespace auth.tests.unit;
 // use an unreachable connection string: reaching the database would fail.
 public sealed class AuthServiceInputTests : IDisposable
 {
-    private const string Unreachable =
-        "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1";
-
-    private readonly ServiceProvider _services = TestSettings.BuildServices(Unreachable);
+    private readonly ServiceProvider _services =
+        TestSettings.BuildServices(TestSettings.UnreachableDatabase);
     private readonly AsyncServiceScope _scope;
     private readonly IAuthService _auth;
 

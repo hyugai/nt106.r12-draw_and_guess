@@ -1,4 +1,3 @@
-using auth.implementation;
 using auth.tests.support;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -17,17 +16,20 @@ public sealed class PostgresFixture : IAsyncLifetime
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 
     // Each test gets its own freshly migrated database, so tests are isolated.
-    internal async Task<ServiceProvider> CreateIsolatedServicesAsync(TimeProvider? clock = null)
+    public async Task<string> CreateMigratedDatabaseAsync()
     {
-        var builder = new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
+        var connectionString = new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
         {
             Database = $"auth_test_{Guid.NewGuid():N}"
-        };
+        }.ConnectionString;
 
-        var services = TestSettings.BuildServices(builder.ConnectionString, clock);
+        await using var services = TestSettings.BuildServices(connectionString);
         await services.MigrateAuthDatabaseAsync();
-        return services;
+        return connectionString;
     }
+
+    internal async Task<ServiceProvider> CreateIsolatedServicesAsync() =>
+        TestSettings.BuildServices(await CreateMigratedDatabaseAsync());
 }
 
 [CollectionDefinition(Name)]

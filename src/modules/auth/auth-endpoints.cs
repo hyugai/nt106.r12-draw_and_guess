@@ -1,9 +1,12 @@
 using contracts.auth;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 
-namespace server.endpoints;
+namespace auth;
 
-// Thin transport layer: validate the body exists, delegate to IAuthService,
-// translate the result to HTTP. No SQL or hashing here.
+// Thin HTTP adapter for IAuthService. The server maps it with
+// app.MapAuthEndpoints(); it contains no SQL or hashing.
 public static class AuthEndpoints
 {
     public static IEndpointRouteBuilder MapAuthEndpoints(
@@ -17,8 +20,7 @@ public static class AuthEndpoints
             CancellationToken ct) =>
         {
             if (request is null)
-                return Results.Problem(
-                    "Thiếu dữ liệu đăng ký.",
+                return Results.Problem("Thiếu dữ liệu đăng ký.",
                     statusCode: StatusCodes.Status400BadRequest);
 
             var result = await auth.RegisterAsync(request, ct);
@@ -42,16 +44,13 @@ public static class AuthEndpoints
             CancellationToken ct) =>
         {
             if (request is null)
-                return Results.Problem(
-                    "Thiếu dữ liệu đăng nhập.",
+                return Results.Problem("Thiếu dữ liệu đăng nhập.",
                     statusCode: StatusCodes.Status400BadRequest);
 
             var result = await auth.LoginAsync(request, ct);
 
             // Same response for unknown user and wrong password.
-            return result is null
-                ? Results.Unauthorized()
-                : Results.Ok(result);
+            return result is null ? Results.Unauthorized() : Results.Ok(result);
         });
 
         return app;
