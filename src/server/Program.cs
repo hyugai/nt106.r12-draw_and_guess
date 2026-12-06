@@ -1,9 +1,9 @@
 using Npgsql;
+using server.hubs;
 using auth;
 using rooms;
 using gameplay;
 using history;
-using server.hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
