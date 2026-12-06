@@ -1,5 +1,5 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
+using server.tests.support;
 using Xunit;
 
 public sealed class HealthTests
@@ -8,8 +8,7 @@ public sealed class HealthTests
     public async Task Health_ReturnsOk()
     {
         // Arrange
-        using var factory =
-            new WebApplicationFactory<Program>();
+        using var factory = new ServerFactory();
 
         using var client = factory.CreateClient();
 
