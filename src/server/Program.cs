@@ -1,4 +1,7 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Npgsql;
+using server.endpoints;
 using server.hubs;
 using auth;
 using rooms;
@@ -9,15 +12,60 @@ var builder = WebApplication.CreateBuilder(args);
 
 // transport
 builder.Services.AddSignalR();
+
+// authentication: validate JWTs issued by the Auth module (same Jwt options)
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer();
+
+builder.Services
+    .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+    {
+        bearer.MapInboundClaims = false;
+        bearer.TokenValidationParameters =
+            jwt.Value.CreateValidationParameters();
+
+        // Browsers/WebSockets cannot send an Authorization header to the hub,
+        // so SignalR passes the token as ?access_token=...
+        bearer.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+
+                if (!string.IsNullOrEmpty(token) &&
+                    context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = token;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
+    });
+
 builder.Services.AddAuthorization();
 
 // modules
-builder.Services.AddAuthModule();
+builder.Services.AddAuthModule(builder.Configuration);
 builder.Services.AddRoomsModule();
 builder.Services.AddGameplayModule();
 builder.Services.AddHistoryModule();
 
 var app = builder.Build();
+
+// apply module migrations when explicitly enabled (e.g. in Docker Compose)
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await app.Services.MigrateAuthDatabaseAsync();
+}
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+// auth endpoints
+app.MapAuthEndpoints();
 
 // application health check
 app.MapGet("/health", () => Results.Ok(new
@@ -77,7 +125,8 @@ if (app.Environment.IsDevelopment())
 }
 
 // game hub
-app.MapHub<GameHub>("/hubs/game");
+app.MapHub<GameHub>("/hubs/game")
+    .RequireAuthorization();
 
 //
 app.Run();

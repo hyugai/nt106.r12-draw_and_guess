@@ -24,6 +24,8 @@ services:
       Jwt__Issuer: DrawGuess.Server
       Jwt__Audience: DrawGuess.Client
 
+      Database__MigrateOnStartup: "true"
+
     depends_on:
       postgres:
         condition: service_healthy
