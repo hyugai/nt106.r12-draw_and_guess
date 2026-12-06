@@ -58,7 +58,7 @@ Chúng **không bao giờ** dùng database dev chung hay `.env`. Nếu Docker kh
 | DB | Sai mật khẩu / user không tồn tại → không có token (HTTP 401) | `auth-service-tests.cs`, `auth-api-tests.cs` |
 | DB | Đăng ký → đăng nhập → dùng token gọi route có bảo vệ | `auth-api-tests.cs` |
 
-## Giao thức (để các bạn khác tích hợp)
+## Giao thức
 
 | Endpoint | Body | Thành công | Lỗi |
 | :--- | :--- | :--- | :--- |
@@ -67,18 +67,6 @@ Chúng **không bao giờ** dùng database dev chung hay `.env`. Nếu Docker kh
 
 `AuthResult` = `{ "userId", "username", "accessToken", "expiresAt" }`. Token: JWT HS256, thời hạn `Jwt:ExpiresMinutes` (mặc định 60 phút), claim `sub` = UserId, `unique_name` = Username.
 Gửi token qua header `Authorization: Bearer <token>`. SignalR client dùng `AccessTokenProvider`, token đi qua `?access_token=`.
-
-## Phần tích hợp do chủ các file khác quyết định
-
-PR này **không sửa** file của thành viên khác. Để dùng được trên server thật:
-
-- **Server (`src/server/Program.cs`):** thêm `app.MapAuthEndpoints();` (namespace `auth`) thì `/api/auth/*` mới hoạt động. `AddAuthModule()` đã có sẵn và tự đăng ký xác thực JWT.
-- **Game hub:** thêm `.RequireAuthorization()` vào `MapHub<GameHub>(...)` để bắt buộc có token. Hiện tại hub vẫn cho kết nối ẩn danh như trước.
-- **Database:** tạo bảng `auth.users` theo một trong hai cách:
-  - Đặt `Database__MigrateOnStartup=true` để server tự chạy migration khi khởi động.
-  - Chạy tay: `dotnet tool install --global dotnet-ef --version 10.0.4`, rồi `ConnectionStrings__Default="<chuỗi kết nối>" dotnet ef database update --project src/modules/auth`.
-
-  Lịch sử migration của Auth nằm riêng ở `auth.__EFMigrationsHistory`.
 
 ## Quy ước khi thêm test
 
