@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace draw_and_guess.rooms;
+namespace rooms;
 
 public static class RoomsModule
 {

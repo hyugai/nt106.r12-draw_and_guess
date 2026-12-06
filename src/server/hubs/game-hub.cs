@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 
-namespace draw_and_guess.server.hubs;
+namespace server.hubs;
 
 public sealed class GameHub : Hub
 {

@@ -1,4 +1,4 @@
-namespace drawandguess.contracts.gameplay;
+namespace contracts.gameplay;
 
 public sealed record DrawingPoint(
     float X,

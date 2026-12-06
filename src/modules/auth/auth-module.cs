@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace draw_and_guess.auth;
+namespace auth;
 
 public static class AuthModule
 {

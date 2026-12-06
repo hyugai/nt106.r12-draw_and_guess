@@ -1,9 +1,9 @@
 using System.Threading.Channels;
-using draw_and_guess.contracts.history;
+using contracts.history;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace draw_and_guess.history.implementation;
+namespace history.implementation;
 
 internal sealed class MatchWorker(
     Channel<MatchCompletedEvent> channel,
@@ -16,9 +16,12 @@ internal sealed class MatchWorker(
         await foreach (var match in
             channel.Reader.ReadAllAsync(stoppingToken))
         {
-            logger.LogInformation(
-                "Received completed match: {MatchId}",
-                match.MatchId);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Received completed match: {MatchId}",
+                    match.MatchId);
+            }
 
             // Database persistence will be implemented later.
         }

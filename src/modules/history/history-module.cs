@@ -1,9 +1,9 @@
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
-using draw_and_guess.contracts.history;
-using draw_and_guess.history.implementation;
+using contracts.history;
+using history.implementation;
 
-namespace draw_and_guess.history;
+namespace history;
 
 public static class HistoryModule
 {

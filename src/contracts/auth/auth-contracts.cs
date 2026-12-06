@@ -1,4 +1,4 @@
-namespace draw_and_guess.contracts.auth;
+namespace contracts.auth;
 
 public sealed record LoginRequest(
     string Username,

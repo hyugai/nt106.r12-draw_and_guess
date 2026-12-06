@@ -1,4 +1,4 @@
-namespace draw_and_guess.contracts.rooms;
+namespace contracts.rooms;
 
 public sealed record CreateRoomRequest(
     string Name,

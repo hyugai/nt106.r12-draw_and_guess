@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace draw_and_guess.gameplay;
+namespace gameplay;
 
 public static class GameplayModule
 {
