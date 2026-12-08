@@ -19,7 +19,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\contracts\contracts.csproj" />
     <ProjectReference Include="..\..\src\modules\rooms\rooms.csproj" />
+    <ProjectReference Include="..\..\src\server\server.csproj" />
   </ItemGroup>
 
 </Project>

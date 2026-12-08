@@ -39,4 +39,7 @@ public interface IRoomService
         Guid roomId,
         Guid userId,
         string connectionId);
+    RoomSnapshot? HandleDisconnect(string connectionId);
+    RoomSnapshot SetPlayingState(Guid roomId, Guid userId, bool isPlaying);
+    string? GetConnectionId(Guid roomId, Guid userId);
 }
