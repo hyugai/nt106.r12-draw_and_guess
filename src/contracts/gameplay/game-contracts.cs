@@ -5,6 +5,43 @@ public sealed record DrawingPoint(
     float Y
 );
 
+public sealed record GameStartedNotification(
+    Guid MatchId,
+    Guid RoomId,
+    int TotalRounds,
+    IReadOnlyList<PlayerScore> Scores
+);
+
+public sealed record RoundStartedNotification(Guid RoomId, int RoundNumber);
+
+public sealed record RoundEndedNotification(Guid RoomId, int RoundNumber);
+
+public sealed record SecretWordAssignedNotification(
+    Guid RoomId,
+    int RoundNumber,
+    string SecretWord
+);
+
+public sealed record GuessReceivedNotification(
+    Guid RoomId,
+    Guid PlayerId,
+    string Username,
+    string Guess,
+    bool IsCorrect
+);
+
+public interface IGameNotifier
+{
+    Task NotifyGameStartedAsync(GameStartedNotification notification, CancellationToken ct = default);
+    Task NotifyRoundStartedAsync(RoundStartedNotification notification, CancellationToken ct = default);
+    Task NotifySecretWordAssignedAsync(Guid drawerId, SecretWordAssignedNotification notification, CancellationToken ct = default);
+    Task NotifyDrawingReceivedAsync(Guid roomId, Guid drawerId, DrawingStroke stroke, CancellationToken ct = default);
+    Task NotifyGuessReceivedAsync(GuessReceivedNotification notification, CancellationToken ct = default);
+    Task NotifyScoreUpdatedAsync(Guid roomId, IReadOnlyList<PlayerScore> scores, CancellationToken ct = default);
+    Task NotifyRoundEndedAsync(RoundEndedNotification notification, CancellationToken ct = default);
+    Task NotifyGameOverAsync(GameOverResult result, CancellationToken ct = default);
+}
+
 public sealed record DrawingStroke(
     DrawingPoint Start,
     DrawingPoint End,
