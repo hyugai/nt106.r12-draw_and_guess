@@ -520,7 +520,8 @@ Confirm method names, signatures, payloads and errors with owners before impleme
 | POST | `/api/auth/register` | Auth |
 | POST | `/api/auth/login` | Auth |
 | GET | `/api/rooms` | Rooms |
-| GET | `/api/history/me` | History |
+| GET | `/api/history/matches?page=1&pageSize=20` | History |
+| GET | `/api/history/matches/{matchId}` | History |
 | GET | `/health` | Server |
 | GET | `/health/db` (development diagnostic) | Infrastructure |
 
