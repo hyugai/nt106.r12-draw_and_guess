@@ -1,0 +1,104 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using contracts.auth;
+using contracts.history;
+
+namespace Draw___Guess.Networking;
+
+internal sealed class ServerRequestException(string message, HttpStatusCode? status = null) : Exception(message)
+{
+    public HttpStatusCode? Status { get; } = status;
+
+    public static string Describe(Exception exception) => exception switch
+    {
+        ServerRequestException api => api.Message,
+        Microsoft.AspNetCore.SignalR.HubException hub => hub.Message,
+        TimeoutException or OperationCanceledException => "Máy chủ phản hồi quá chậm. Vui lòng thử lại.",
+        _ => "Không thể hoàn tất yêu cầu tới máy chủ. Vui lòng thử lại."
+    };
+}
+
+internal sealed class ServerApi : IDisposable
+{
+    private readonly HttpClient _http;
+
+    public ServerApi()
+    {
+        var configured = Environment.GetEnvironmentVariable("DRAW_GUESS_SERVER_URL");
+        if (string.IsNullOrWhiteSpace(configured))
+            configured = "http://localhost:8080";
+
+        if (!Uri.TryCreate(configured.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var address) ||
+            address.Scheme is not ("http" or "https") || string.IsNullOrEmpty(address.Host) ||
+            address.Query.Length != 0 || address.Fragment.Length != 0 || address.UserInfo.Length != 0)
+            throw new ServerRequestException("DRAW_GUESS_SERVER_URL phải là địa chỉ HTTP hoặc HTTPS hợp lệ.");
+
+        BaseAddress = address;
+        _http = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromSeconds(15) };
+    }
+
+    public Uri BaseAddress { get; }
+
+    public Task<AuthResult> LoginAsync(string username, string password)
+        => SendAsync<AuthResult>(new HttpRequestMessage(HttpMethod.Post, "api/auth/login")
+        {
+            Content = JsonContent.Create(new LoginRequest(username, password))
+        });
+
+    public Task<AuthResult> RegisterAsync(string username, string password, string? email)
+        => SendAsync<AuthResult>(new HttpRequestMessage(HttpMethod.Post, "api/auth/register")
+        {
+            Content = JsonContent.Create(new RegisterRequest(username, password, email))
+        });
+
+    public Task<MatchSummary[]> GetMatchesAsync(AuthResult session, int page, int pageSize)
+        => SendAsync<MatchSummary[]>(AuthorizedGet($"api/history/matches?page={page}&pageSize={pageSize}", session));
+
+    public Task<MatchDetails> GetMatchAsync(AuthResult session, Guid matchId)
+        => SendAsync<MatchDetails>(AuthorizedGet($"api/history/matches/{matchId}", session));
+
+    private static HttpRequestMessage AuthorizedGet(string path, AuthResult session)
+        => new(HttpMethod.Get, path)
+        {
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken) }
+        };
+
+    private async Task<T> SendAsync<T>(HttpRequestMessage request)
+    {
+        using (request)
+        using (var response = await _http.SendAsync(request).ConfigureAwait(false))
+        {
+            if (response.IsSuccessStatusCode)
+                return await response.Content.ReadFromJsonAsync<T>().ConfigureAwait(false)
+                    ?? throw new ServerRequestException("Máy chủ trả về dữ liệu trống.");
+
+            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict)
+            {
+                var message = response.StatusCode == HttpStatusCode.Conflict
+                    ? "Tên tài khoản đã tồn tại." : "Thông tin không hợp lệ.";
+                if (response.Content.Headers.ContentType?.MediaType == "application/problem+json")
+                {
+                    var problem = await response.Content.ReadFromJsonAsync<JsonElement>().ConfigureAwait(false);
+                    if (problem.TryGetProperty("detail", out var detail) &&
+                        detail.ValueKind == JsonValueKind.String && detail.GetString() is { Length: > 0 } description)
+                        message = description;
+                }
+                throw new ServerRequestException(message, response.StatusCode);
+            }
+
+            var error = response.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized => request.Headers.Authorization is null
+                    ? "Tài khoản hoặc mật khẩu không đúng." : "Phiên đăng nhập đã hết hạn.",
+                HttpStatusCode.NotFound => "Không tìm thấy kết quả trận đấu.",
+                _ => "Máy chủ không thể xử lý yêu cầu. Vui lòng thử lại."
+            };
+            throw new ServerRequestException(error, response.StatusCode);
+        }
+    }
+
+    public void Dispose() => _http.Dispose();
+}

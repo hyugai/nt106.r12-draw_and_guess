@@ -11,10 +11,11 @@ internal sealed class GameService(
     IMatchEventPublisher publisher,
     IRoundTimer timer,
     IGameSynchronizer synchronizer,
-    TimeSpan? roundDuration = null) : IGameService
+    TimeSpan? roundDuration = null,
+    TimeProvider? timeProvider = null) : IGameService
 {
-    private const int MinPlayersToStart = 3;
     private readonly TimeSpan _roundDuration = roundDuration ?? TimeSpan.FromSeconds(60);
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private readonly ConcurrentDictionary<Guid, RoomMatchState> _matches = new();
 
     public Task StartGameAsync(Guid roomId, Guid callerId, CancellationToken ct = default)
@@ -23,8 +24,8 @@ internal sealed class GameService(
             if (_matches.ContainsKey(roomId))
                 throw new InvalidOperationException("A match is already in progress in this room.");
 
-            var room = rooms.SetPlayingState(roomId, callerId, isPlaying: true, minimumPlayers: MinPlayersToStart);
-            var match = new RoomMatchState(roomId, room.Players);
+            var room = rooms.SetPlayingState(roomId, callerId, isPlaying: true, minimumPlayers: RoomRules.MinimumRoundPlayers);
+            var match = new RoomMatchState(roomId, room.Players, room.RoundCount);
             _matches[roomId] = match;
             try
             {
@@ -52,14 +53,41 @@ internal sealed class GameService(
         return synchronizer.ExecuteRoomActionAsync(roomId, () =>
         {
             var match = GetMatch(roomId);
-            if (match.CurrentDrawerId != callerId)
-                throw new UnauthorizedAccessException("Only the current drawer can draw.");
+            EnsureDrawer(match, callerId);
 
             return [() => notifier.NotifyDrawingReceivedAsync(roomId, callerId, stroke)];
         }, ct);
     }
 
+    public Task SubmitCanvasActionAsync(Guid roomId, Guid callerId, Guid matchId, int roundNumber,
+        CanvasAction action, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (!IsValidCanvasAction(action))
+            throw new ArgumentException("Invalid canvas action.", nameof(action));
+
+        if (action.Points is { } points)
+            action = action with { Points = points.ToArray() };
+
+        return synchronizer.ExecuteRoomActionAsync(roomId, () =>
+        {
+            var match = GetMatch(roomId);
+            EnsureRound(match, matchId, roundNumber);
+            EnsureDrawer(match, callerId);
+            var notification = match.ApplyCanvasAction(action);
+            return notification is null ? [] : [() => notifier.NotifyCanvasActionAsync(notification)];
+        }, ct);
+    }
+
     public Task SubmitGuessAsync(Guid roomId, Guid callerId, string guess, CancellationToken ct = default)
+        => SubmitGuessAsync(roomId, callerId, guess, expectedRound: null, ct);
+
+    public Task SubmitRoundGuessAsync(Guid roomId, Guid callerId, Guid matchId, int roundNumber,
+        string guess, CancellationToken ct = default)
+        => SubmitGuessAsync(roomId, callerId, guess, (matchId, roundNumber), ct);
+
+    private Task SubmitGuessAsync(Guid roomId, Guid callerId, string guess,
+        (Guid MatchId, int RoundNumber)? expectedRound, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(guess) || guess.Trim().Length > 100)
             throw new ArgumentException("Guess must be between 1 and 100 characters.", nameof(guess));
@@ -67,6 +95,9 @@ internal sealed class GameService(
         return synchronizer.ExecuteRoomActionAsync(roomId, () =>
         {
             var match = GetMatch(roomId);
+            if (expectedRound is { } round)
+                EnsureRound(match, round.MatchId, round.RoundNumber);
+
             if (!match.IsParticipant(callerId))
                 throw new UnauthorizedAccessException("Caller is not a participant in this match.");
 
@@ -94,12 +125,32 @@ internal sealed class GameService(
                 () => notifier.NotifyGuessReceivedAsync(guessEvent),
                 () => notifier.NotifyScoreUpdatedAsync(roomId, scores)
             };
-            if (match.GuessedPlayerIds.Count == match.Players.Count - 1)
+            if (match.AllGuessersFinished)
                 FinishRound(match, actions);
 
             return actions;
         }, ct);
     }
+
+    public Task LeaveRoomAsync(Guid roomId, Guid callerId, string connectionId)
+        => synchronizer.ExecuteRoomActionAsync(roomId, () =>
+        {
+            if (!rooms.TryLeaveRoom(roomId, callerId, connectionId) ||
+                !_matches.TryGetValue(roomId, out var match) || !match.RemoveParticipant(callerId))
+                return [];
+
+            if (match.ActivePlayerCount < RoomRules.MinimumRoundPlayers)
+            {
+                CloseMatch(match);
+                var cancelled = new MatchCancelledNotification(roomId, match.MatchId);
+                return [() => notifier.NotifyMatchCancelledAsync(cancelled)];
+            }
+
+            var actions = new List<Func<Task>>();
+            if (match.CurrentDrawerId == callerId || match.AllGuessersFinished)
+                FinishRound(match, actions);
+            return actions;
+        });
 
     internal Task HandleRoundTimeoutAsync(Guid roomId, Guid matchId, int roundNumber, CancellationToken ct = default)
         => synchronizer.ExecuteRoomActionAsync(roomId, () =>
@@ -120,9 +171,24 @@ internal sealed class GameService(
             ? match
             : throw new InvalidOperationException("No active match in this room.");
 
+    private static void EnsureRound(RoomMatchState match, Guid matchId, int roundNumber)
+    {
+        if (match.MatchId != matchId || match.RoundNumber != roundNumber)
+            throw new InvalidOperationException("This round is no longer active.");
+    }
+
+    private static void EnsureDrawer(RoomMatchState match, Guid callerId)
+    {
+        if (match.CurrentDrawerId != callerId)
+            throw new UnauthorizedAccessException("Only the current drawer can draw.");
+    }
+
     private void ScheduleTimer(RoomMatchState match)
-        => timer.StartRoundTimer(match.RoomId, match.RoundNumber, _roundDuration,
+    {
+        match.EndsAtUtc = _timeProvider.GetUtcNow() + _roundDuration;
+        timer.StartRoundTimer(match.RoomId, match.RoundNumber, _roundDuration,
             (roomId, roundNumber, token) => HandleRoundTimeoutAsync(roomId, match.MatchId, roundNumber, token));
+    }
 
     private void AddRoundStartedActions(RoomMatchState match, List<Func<Task>> actions)
     {
@@ -144,14 +210,41 @@ internal sealed class GameService(
             return;
         }
 
-        timer.CancelRoomTimer(match.RoomId);
-        _matches.TryRemove(match.RoomId, out _);
-        rooms.EndMatch(match.RoomId);
+        CloseMatch(match);
 
         if (completed is not null)
             actions.Insert(0, () => publisher.PublishAsync(completed).AsTask());
         if (gameOver is not null)
             actions.Add(() => notifier.NotifyGameOverAsync(gameOver));
+    }
+
+    private void CloseMatch(RoomMatchState match)
+    {
+        timer.CancelRoomTimer(match.RoomId);
+        _matches.TryRemove(match.RoomId, out _);
+        rooms.EndMatch(match.RoomId);
+    }
+
+    private static bool IsValidCanvasAction(CanvasAction action)
+    {
+        if (action.Kind is CanvasActionKind.Undo or CanvasActionKind.Clear)
+            return action.Tool is null && action.Points is null && action.Color is null && action.Width is null;
+
+        if (action.Kind != CanvasActionKind.Draw || action.Points is not { } points ||
+            action.Color is not { Length: 7 } color || color[0] != '#' ||
+            !color.Skip(1).All(Uri.IsHexDigit) ||
+            action.Width is not > 0 or > 50)
+            return false;
+
+        var validCount = action.Tool switch
+        {
+            CanvasTool.Pen => points.Count is >= 1 and <= CanvasLimits.MaximumPoints,
+            CanvasTool.Line or CanvasTool.Rectangle or CanvasTool.Ellipse => points.Count == 2,
+            CanvasTool.Fill => points.Count == 1,
+            _ => false
+        };
+
+        return validCount && points.All(point => point is { X: >= 0 and <= 1, Y: >= 0 and <= 1 });
     }
 
     private static bool IsValidStroke(DrawingStroke stroke)

@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Windows.Forms;
 using Draw___Guess.Controls;
+using Draw___Guess.Networking;
 
 namespace Draw___Guess.Auth;
 
@@ -10,6 +11,7 @@ public partial class UcLogin : UserControl
     public UcLogin()
     {
         InitializeComponent();
+        lnkForgot.Visible = false;
         Draw___Guess.Theme.FontLoader.ApplyFont(this);
         txtUsername.KeyDown += Input_KeyDown;
         txtPassword.KeyDown += Input_KeyDown;
@@ -64,28 +66,20 @@ public partial class UcLogin : UserControl
         btnLogin.Enabled = false;
         try
         {
-            bool ok = await host.AuthService.LoginAsync(user, pass);
-            if (ok)
-            {
-                host.CompleteAuthentication(user);
-            }
-            else
-            {
-                lblError.Text = "Tài khoản hoặc mật khẩu không đúng!";
-                errorProvider.SetError(txtPassword, "Tài khoản hoặc mật khẩu không đúng.");
-            }
+            var session = await host.Api.LoginAsync(user, pass);
+            if (!IsDisposed && !host.IsDisposed)
+                await host.CompleteAuthenticationAsync(session);
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed)
+                lblError.Text = ServerRequestException.Describe(exception);
         }
         finally
         {
             if (!IsDisposed)
                 btnLogin.Enabled = true;
         }
-    }
-
-    private void lnkForgot_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
-    {
-        if (IsDesign) return;
-        HostForm?.Navigate(new UcForgotEmail());
     }
 
     private void lnkRegister_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)

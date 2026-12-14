@@ -14,14 +14,16 @@ internal sealed class Room
     public string Name { get; }
     public Guid HostId { get; private set; }
     public int MaxPlayers { get; }
+    public int? RoundCount { get; }
     public bool IsPlaying { get; private set; }
 
-    public Room(Guid roomId, string name, Guid hostId, int maxPlayers)
+    public Room(Guid roomId, string name, Guid hostId, int maxPlayers, int? roundCount)
     {
         RoomId = roomId;
         Name = name;
         HostId = hostId;
         MaxPlayers = maxPlayers;
+        RoundCount = roundCount;
     }
 
     public bool IsEmpty => _members.Count == 0;
@@ -88,7 +90,8 @@ internal sealed class Room
             HostId,
             MaxPlayers,
             players,
-            IsPlaying
+            IsPlaying,
+            RoundCount
         );
     }
 }

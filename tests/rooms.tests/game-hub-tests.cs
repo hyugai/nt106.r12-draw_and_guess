@@ -147,6 +147,14 @@ public sealed class GameHubTests
     }
     private sealed class FakeGameService : IGameService
     {
+        public Task SubmitCanvasActionAsync(Guid roomId, Guid callerId, Guid matchId, int roundNumber,
+            CanvasAction action, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task SubmitRoundGuessAsync(Guid roomId, Guid callerId, Guid matchId, int roundNumber,
+            string guess, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task LeaveRoomAsync(Guid roomId, Guid callerId, string connectionId) => Task.CompletedTask;
+
         public Task StartGameAsync(Guid roomId, Guid callerId, CancellationToken ct = default)
             => Task.CompletedTask;
 

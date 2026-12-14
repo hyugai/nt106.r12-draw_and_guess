@@ -1,439 +1,322 @@
-using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Drawing;
-using System.Linq;
-using System.Windows.Forms;
+using contracts.gameplay;
+using contracts.rooms;
 using Draw___Guess.Controls;
+using Draw___Guess.Networking;
 using Draw___Guess.Services;
 
 namespace Draw___Guess.Room;
 
 public partial class FormRoom : Form
 {
-    private string _roomCode = "abc123";
-    private bool _isHost = true;
-    private bool _inGame;
-    private RoomSettings _currentSettings = new();
-    private IReadOnlyList<PlayerInfo> _currentPlayers = [];
-    private string _currentDrawerName = string.Empty;
+    private readonly GameConnection? _connection;
+    private readonly IReadOnlyList<object> _pendingNotifications = [];
+    private RoomSnapshot? _room;
+    private Guid? _matchId;
+    private Guid _drawerId;
+    private int _roundNumber;
+    private int _totalRounds;
+    private int _canvasSequence;
+    private DateTimeOffset? _endsAt;
+    private bool _roundActive;
+    private bool _starting;
+    private bool _drawing;
+    private bool _guessing;
+    private readonly HashSet<Guid> _correctGuesses = [];
+    private IReadOnlyList<PlayerScore> _scores = [];
+    private readonly System.Windows.Forms.Timer _clock = new() { Interval = 250 };
 
     public FormRoom()
     {
         InitializeComponent();
         Draw___Guess.Theme.FontLoader.ApplyFont(this);
-
-        btnLeave.Click += BtnLeave_Click;
-        btnSettings.Click += BtnSettings_Click;
-        ucRoomSettings.CreateClicked += UcRoomSettings_CreateClicked;
-        ucRoomSettings.StartClicked += UcRoomSettings_StartClicked;
-        ucRoomSettings.CloseClicked += UcRoomSettings_CloseClicked;
     }
 
-    private bool IsDesign => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
-
-    [Browsable(false)]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public IRoomService RoomService { get; set; } = new MockRoomService();
-
-    [Browsable(false)]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public IGameService GameService { get; set; } = new MockGameService();
-
-    [Category("DrawGuess"), DefaultValue("abc123")]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
-    public string RoomCode
+    internal FormRoom(GameConnection connection, RoomSnapshot room, IReadOnlyList<object> pendingNotifications) : this()
     {
-        get => _roomCode;
-        set
+        _connection = connection;
+        _room = room;
+        _pendingNotifications = pendingNotifications;
+        Text = $"Draw & Guess — {room.Name}";
+        lblUsername.Text = connection.Session.Username;
+        lblRoomCode.Text = "Sao chép ID phòng";
+        lblRoomCode.Cursor = Cursors.Hand;
+        lblRoomCode.Click += (_, _) =>
         {
-            _roomCode = string.IsNullOrWhiteSpace(value) ? "abc123" : value.Trim().ToLowerInvariant();
-            lblRoomCode.Text = $"Phòng: {_roomCode}";
-        }
-    }
+            Clipboard.SetText(room.RoomId.ToString());
+            ShowStatus("Đã sao chép ID phòng.");
+        };
 
-    [Category("DrawGuess"), DefaultValue("Nhóm 6")]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
-    public string Username
-    {
-        get => lblUsername.Text;
-        set => lblUsername.Text = string.IsNullOrWhiteSpace(value) ? "Nhóm 6" : value;
-    }
-
-    [Category("DrawGuess"), DefaultValue(5)]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
-    public int AvatarIndex
-    {
-        get => avatarUser.AvatarIndex;
-        set => avatarUser.AvatarIndex = value;
-    }
-
-    [Browsable(false)]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public Color? AvatarBgColor
-    {
-        get => avatarUser.AvatarBgColor;
-        set => avatarUser.AvatarBgColor = value;
-    }
-
-    [Category("DrawGuess"), DefaultValue(true)]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
-    public bool IsHost
-    {
-        get => _isHost;
-        set
-        {
-            _isHost = value;
-            ucRoomSettings.IsHost = value;
-            btnSettings.Visible = value;
-            if (!value && ucRoomSettings.Visible)
-            {
-                SetSettingsOverlayVisible(false);
-            }
-        }
-    }
-
-    [Browsable(false)]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public bool IsRoomCreated
-    {
-        get => ucRoomSettings.IsRoomCreated;
-        set => ucRoomSettings.IsRoomCreated = value;
+        btnLeave.Click += (_, _) => Close();
+        btnSettings.Text = "Bắt đầu";
+        btnSettings.Click += StartGame;
+        ucGameBoard.Canvas.UseServerDrawing = true;
+        ucGameBoard.Canvas.StrokeCompleted += SubmitStroke;
+        ucGameBoard.Canvas.ClearRequested += () => SubmitCanvasAction(new(CanvasActionKind.Clear));
+        ucGameBoard.Canvas.UndoRequested += () => SubmitCanvasAction(new(CanvasActionKind.Undo));
+        chatBox.MessageSubmitted += SubmitGuess;
+        _clock.Tick += (_, _) => UpdateClock();
+        ResetBoard();
     }
 
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        if (IsDesign) return;
-
-        RoomService.PlayersChanged += OnPlayersChanged;
-        RoomService.ChatReceived += OnChatReceived;
-        GameService.StrokeReceived += OnStrokeReceived;
-        GameService.DrawerRoundStarted += OnDrawerRoundStarted;
-        GameService.GuesserRoundStarted += OnGuesserRoundStarted;
-
-        chatBox.MessageSubmitted += OnChatMessageSubmitted;
-        ucGameBoard.Canvas.StrokeCompleted += s => GameService.SendStroke(s);
-
-        if (RoomService.CurrentPlayers.Count > 0)
-        {
-            OnPlayersChanged(RoomService.CurrentPlayers);
-        }
-        else if (RoomService is MockRoomService mockRoom)
-        {
-            mockRoom.SetLocalPlayer(Username, AvatarIndex, IsHost);
-        }
-        else
-        {
-            OnPlayersChanged(
-            [
-                new PlayerInfo
-                {
-                    Name = Username,
-                    AvatarIndex = AvatarIndex,
-                    AvatarBgColor = AvatarBgColor,
-                    IsSelf = true,
-                    IsHost = IsHost
-                }
-            ]);
-        }
-
-        ucRoomSettings.LoadSettings(_currentSettings, _currentPlayers.Count, _isHost, IsRoomCreated);
-        SyncRoomHeader(_currentSettings);
+        if (_connection is null)
+            return;
+        _connection.Notification += OnNotification;
+        _clock.Start();
+        UpdatePlayers();
+        UpdateClock();
+        foreach (var message in _pendingNotifications)
+            OnNotification(message);
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        if (!IsDesign)
-        {
-            RoomService.PlayersChanged -= OnPlayersChanged;
-            RoomService.ChatReceived -= OnChatReceived;
-            GameService.StrokeReceived -= OnStrokeReceived;
-            GameService.DrawerRoundStarted -= OnDrawerRoundStarted;
-            GameService.GuesserRoundStarted -= OnGuesserRoundStarted;
-
-            if (RoomService is MockRoomService mockRoom)
-            {
-                mockRoom.LeaveRoom();
-            }
-        }
+        if (_connection is not null)
+            _connection.Notification -= OnNotification;
+        _clock.Dispose();
         base.OnFormClosed(e);
     }
 
-    private void OnPlayersChanged(IReadOnlyList<PlayerInfo> players)
+    private bool IsDrawer => _connection is not null && _drawerId == _connection.Session.UserId;
+    private bool CanGuess => _roundActive && !IsDrawer && !_guessing && _connection?.IsConnected == true &&
+        !_correctGuesses.Contains(_connection.Session.UserId);
+
+    private void OnNotification(object message)
     {
-        if (InvokeRequired)
-        {
-            BeginInvoke(() => OnPlayersChanged(players));
+        if (_room is null || IsDisposed)
             return;
-        }
-        _currentPlayers = players;
-        var self = players.FirstOrDefault(p => p.IsSelf);
-        if (self != null)
+
+        var roomId = _room.RoomId;
+        switch (message)
         {
-            AvatarIndex = self.AvatarIndex;
-            AvatarBgColor = self.AvatarBgColor;
+            case ConnectionStatus.Reconnecting or ConnectionStatus.Disconnected:
+                Close();
+                break;
+            case RoomSnapshot room when room.RoomId == roomId:
+                _room = room;
+                UpdatePlayers();
+                break;
+            case GameStartedNotification started when started.RoomId == roomId:
+                _matchId = started.MatchId;
+                _scores = started.Scores;
+                _totalRounds = started.TotalRounds;
+                _roundNumber = 0;
+                ResetBoard();
+                UpdatePlayers();
+                break;
+            case RoundStartedNotification round when round.RoomId == roomId && _matchId.HasValue:
+                _roundNumber = round.RoundNumber;
+                _totalRounds = round.TotalRounds;
+                _drawerId = round.DrawerId;
+                _endsAt = round.EndsAtUtc;
+                _canvasSequence = 0;
+                _correctGuesses.Clear();
+                _roundActive = true;
+                ucGameBoard.Canvas.Clear();
+                ucGameBoard.SetDrawerName(round.DrawerUsername);
+                ucGameBoard.SetState(HintMode.GuesserHint, round.HintMask, isDrawer: false);
+                UpdateInput();
+                UpdateClock();
+                UpdatePlayers();
+                break;
+            case SecretWordAssignedNotification secret when secret.RoomId == roomId &&
+                secret.RoundNumber == _roundNumber && _roundActive && IsDrawer:
+                ucGameBoard.SetState(HintMode.DrawerWord, secret.SecretWord, isDrawer: true);
+                break;
+            case CanvasActionApplied canvas when canvas.RoomId == roomId &&
+                canvas.MatchId == _matchId && canvas.RoundNumber == _roundNumber && _roundActive:
+                ApplyCanvasAction(canvas);
+                break;
+            case GuessReceivedNotification guess when guess.RoomId == roomId && _roundActive:
+                if (guess.IsCorrect)
+                    _correctGuesses.Add(guess.SenderId);
+                chatBox.AddMessage(new ChatMessage
+                {
+                    Sender = guess.SenderUsername, Text = guess.IsCorrect ? "Đã đoán đúng từ!" : guess.Text,
+                    IsCorrectGuess = guess.IsCorrect
+                });
+                UpdateInput();
+                UpdatePlayers();
+                break;
+            case ScoreUpdatedNotification scores when scores.RoomId == roomId:
+                _scores = scores.Scores;
+                UpdatePlayers();
+                break;
+            case RoundEndedNotification ended when ended.RoomId == roomId && ended.RoundNumber == _roundNumber:
+                _scores = ended.Scores;
+                _roundActive = false;
+                _endsAt = null;
+                ucGameBoard.SetState(HintMode.Hidden, string.Empty, isDrawer: false);
+                ShowStatus($"Đáp án: {ended.RevealedWord}");
+                UpdateInput();
+                UpdateClock();
+                UpdatePlayers();
+                break;
+            case GameOverResult over when over.RoomId == roomId && over.MatchId == _matchId:
+                _scores = over.Scores;
+                FinishMatch();
+                ShowStatus("Kết quả: " + string.Join(", ", over.Scores.Select(p => $"{p.Username}: {p.Score}")));
+                break;
+            case MatchCancelledNotification cancelled when cancelled.RoomId == roomId && cancelled.MatchId == _matchId:
+                _scores = [];
+                FinishMatch();
+                ShowStatus("Đã hủy trận đấu vì còn ít hơn 3 người chơi.");
+                break;
         }
-        ucPlayerList.SetPlayers(players, showScores: _inGame);
-        SyncCurrentDrawer(players);
-        SyncRoomHeader(_currentSettings);
-        ucRoomSettings.UpdatePlayerCount(players.Count);
     }
 
-    private void SyncCurrentDrawer(IReadOnlyList<PlayerInfo> players)
+    private void FinishMatch()
     {
-        var activeDrawer = players.FirstOrDefault(p => p.IsDrawing);
-        if (activeDrawer != null && !string.IsNullOrWhiteSpace(activeDrawer.Name))
-        {
-            _currentDrawerName = activeDrawer.Name;
-            ucGameBoard.SetDrawerName(activeDrawer.Name);
-            return;
-        }
-
-        if (!_inGame)
-        {
-            _currentDrawerName = string.Empty;
-            ucGameBoard.SetDrawerName(string.Empty);
-        }
-        else if (!string.IsNullOrWhiteSpace(_currentDrawerName))
-        {
-            ucGameBoard.SetDrawerName(_currentDrawerName);
-        }
+        _matchId = null;
+        _roundNumber = 0;
+        _room = _room! with { IsPlaying = false };
+        ResetBoard();
+        UpdatePlayers();
     }
 
-    private string ResolveCurrentDrawerName(string fallback)
+    private void ResetBoard()
     {
-        string? activeDrawer = _currentPlayers.FirstOrDefault(p => p.IsDrawing)?.Name;
-        if (!string.IsNullOrWhiteSpace(activeDrawer))
-            return activeDrawer;
-        if (!string.IsNullOrWhiteSpace(_currentDrawerName))
-            return _currentDrawerName;
-        return fallback;
+        _roundActive = false;
+        _endsAt = null;
+        _drawerId = Guid.Empty;
+        _correctGuesses.Clear();
+        ucGameBoard.Canvas.Clear();
+        ucGameBoard.SetDrawerName(string.Empty);
+        ucGameBoard.SetState(HintMode.Hidden, string.Empty, isDrawer: false);
+        UpdateInput();
+        UpdateClock();
     }
 
-    private void SyncRoomHeader(RoomSettings settings)
-    {
-        ucPlayerList.MaxPlayers = settings.MaxPlayers;
-        lblPlayers.Text = $"{_currentPlayers.Count}/{settings.MaxPlayers} người";
-        lblTime.Text = $"{settings.DrawTimeSeconds}s";
-        lblRound.Text = $"Vòng 1/{settings.Rounds}";
-    }
+    private void UpdateInput() => chatBox.IsInputEnabled = CanGuess;
 
-    private void OnChatReceived(ChatMessage msg)
+    private void UpdateClock()
     {
-        chatBox.AddMessage(msg);
-    }
-
-    private void OnStrokeReceived(Stroke stroke)
-    {
-        if (InvokeRequired)
-        {
-            BeginInvoke(() => OnStrokeReceived(stroke));
-            return;
-        }
-        if (ucGameBoard.Canvas.IsReadOnly)
-        {
-            ucGameBoard.Canvas.ApplyRemoteStroke(stroke);
-        }
-    }
-
-    private async void OnChatMessageSubmitted(string text)
-    {
-        if (IsDesign) return;
-        bool correct = await GameService.SubmitGuessAsync(text);
-        if (correct)
-        {
-            chatBox.AddMessage(new ChatMessage
-            {
-                Sender = Username,
-                Text = "Đã đoán đúng từ!",
-                IsCorrectGuess = true
-            });
-            ucGameBoard.SetState(HintMode.Hidden, string.Empty, isDrawer: false, chatBox: chatBox);
-        }
+        if (_endsAt is { } endsAt)
+            lblTime.Text = $"{Math.Max(0, Math.Ceiling((endsAt - DateTimeOffset.UtcNow).TotalSeconds))}s";
         else
-        {
-            chatBox.AddMessage(new ChatMessage
-            {
-                Sender = Username,
-                Text = text
-            });
-        }
+            lblTime.Text = string.Empty;
     }
 
-    private async void UcRoomSettings_CreateClicked(RoomSettings settings)
+    private void UpdatePlayers()
     {
-        if (IsDesign) return;
-        _currentSettings = settings;
-        SyncRoomHeader(settings);
-        string code = await RoomService.CreateRoomAsync(settings);
-        if (!string.IsNullOrWhiteSpace(code))
-        {
-            RoomCode = code;
-        }
-        SyncRoomHeader(settings);
-        SetSettingsOverlayVisible(false);
-    }
-
-    private async void UcRoomSettings_StartClicked(RoomSettings settings)
-    {
-        if (IsDesign) return;
-        if (_currentPlayers.Count < UcRoomSettings.MinPlayersToStart)
-        {
-            MessageBox.Show(
-                $"Cần tối thiểu {UcRoomSettings.MinPlayersToStart} người chơi để bắt đầu.",
-                "Chưa đủ người chơi",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
+        if (_room is null || _connection is null)
             return;
-        }
 
-        _currentSettings = settings;
-        _inGame = true;
-        var designatedDrawer = _currentPlayers.FirstOrDefault(p => p.IsDrawing)
-            ?? _currentPlayers.FirstOrDefault(p => p.IsSelf);
-        bool isLocalDrawer = designatedDrawer?.IsSelf ?? true;
-        _currentDrawerName = !string.IsNullOrWhiteSpace(designatedDrawer?.Name)
-            ? designatedDrawer.Name
-            : Username;
+        var room = _room;
+        ucPlayerList.MaxPlayers = room.MaxPlayers;
+        lblPlayers.Text = $"{room.Players.Count}/{room.MaxPlayers}";
+        lblRound.Text = _roundNumber > 0 ? $"Vòng {_roundNumber}/{_totalRounds}"
+            : $"Số vòng: {room.RoundCount ?? room.Players.Count}";
+        btnSettings.Visible = room.HostId == _connection.Session.UserId && _matchId is null;
+        btnSettings.Enabled = !_starting && _connection.IsConnected &&
+            room.Players.Count >= RoomRules.MinimumRoundPlayers && !room.IsPlaying;
+        btnSettings.Text = room.Players.Count < RoomRules.MinimumRoundPlayers
+            ? $"Chờ {room.Players.Count}/{RoomRules.MinimumRoundPlayers}" : "Bắt đầu";
 
-        SyncRoomHeader(settings);
-
-        SetSettingsOverlayVisible(false);
-        ucPlayerList.SetPlayers(_currentPlayers, showScores: true);
-        await GameService.StartRoundAsync(settings, _currentDrawerName, isLocalDrawer);
+        var players = room.Players.Select((player, index) => new PlayerInfo
+        {
+            Name = player.Username,
+            AvatarIndex = index % 8,
+            IsSelf = player.UserId == _connection.Session.UserId,
+            IsHost = player.UserId == room.HostId,
+            IsDrawing = _roundActive && player.UserId == _drawerId,
+            Score = _scores.FirstOrDefault(score => score.UserId == player.UserId)?.Score ?? 0,
+            HasGuessed = _correctGuesses.Contains(player.UserId)
+        }).ToArray();
+        ucPlayerList.SetPlayers(players, showScores: _scores.Count > 0);
     }
 
-    private void OnDrawerRoundStarted(DrawerRoundStartPayload payload)
+    private async void StartGame(object? sender, EventArgs e)
     {
-        if (InvokeRequired)
-        {
-            BeginInvoke(() => OnDrawerRoundStarted(payload));
+        if (_connection is null || _room is null || !btnSettings.Enabled)
             return;
-        }
-        bool startedNewGame = !_inGame;
-        _inGame = true;
-        if (ucRoomSettings.Visible)
-        {
-            SetSettingsOverlayVisible(false);
-        }
-        if (startedNewGame)
-        {
-            ucPlayerList.SetPlayers(_currentPlayers, showScores: true);
-        }
-        string drawerName = ResolveCurrentDrawerName(Username);
-        ucGameBoard.SetDrawerRound(payload, drawerName, chatBox);
-    }
-
-    private void OnGuesserRoundStarted(GuesserRoundStartPayload payload)
-    {
-        if (InvokeRequired)
-        {
-            BeginInvoke(() => OnGuesserRoundStarted(payload));
-            return;
-        }
-        bool startedNewGame = !_inGame;
-        _inGame = true;
-        if (ucRoomSettings.Visible)
-        {
-            SetSettingsOverlayVisible(false);
-        }
-        if (startedNewGame)
-        {
-            ucPlayerList.SetPlayers(_currentPlayers, showScores: true);
-        }
-        string drawerName = ResolveCurrentDrawerName("Người vẽ");
-        ucGameBoard.SetGuesserRound(payload, drawerName, chatBox);
-    }
-
-    private void BtnSettings_Click(object? sender, EventArgs e)
-    {
-        if (IsDesign || !_isHost) return;
-        SetSettingsOverlayVisible(!ucRoomSettings.Visible);
-    }
-
-    private void UcRoomSettings_CloseClicked()
-    {
-        if (IsDesign) return;
-        SetSettingsOverlayVisible(false);
-    }
-
-    private void SetSettingsOverlayVisible(bool showSettings)
-    {
-        pnlCenter.SuspendLayout();
-        try
-        {
-            if (showSettings)
-            {
-                ucRoomSettings.LoadSettings(_currentSettings, _currentPlayers.Count, _isHost, IsRoomCreated);
-                ucRoomSettings.BringToFront();
-            }
-            else
-            {
-                ucGameBoard.BringToFront();
-            }
-            ucRoomSettings.Visible = showSettings;
-            ucGameBoard.Visible = !showSettings;
-        }
+        _starting = true;
+        UpdatePlayers();
+        try { await _connection.StartGameAsync(_room.RoomId); }
+        catch (Exception exception) { ShowStatus(ServerRequestException.Describe(exception)); }
         finally
         {
-            pnlCenter.ResumeLayout(true);
-            if (showSettings)
-            {
-                ucRoomSettings.PerformLayout();
-                ucRoomSettings.Focus();
-                ucRoomSettings.Refresh();
-            }
+            _starting = false;
+            if (!IsDisposed)
+                UpdatePlayers();
         }
     }
 
-    private bool _isLeavingRoom;
-
-    private void BtnLeave_Click(object? sender, EventArgs e)
+    private async void SubmitGuess(string guess)
     {
-        if (IsDesign) return;
-        var res = MessageBox.Show(
-            "Bạn có chắc chắn muốn rời phòng?",
-            "Xác nhận rời phòng",
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Question);
-
-        if (res == DialogResult.Yes)
+        if (!CanGuess || _room is null || _connection is null || _matchId is not { } matchId)
+            return;
+        _guessing = true;
+        UpdateInput();
+        try { await _connection.GuessAsync(_room.RoomId, matchId, _roundNumber, guess); }
+        catch (Exception exception) { ShowStatus(ServerRequestException.Describe(exception)); }
+        finally
         {
-            _isLeavingRoom = true;
+            _guessing = false;
+            if (!IsDisposed)
+                UpdateInput();
+        }
+    }
+
+    private void SubmitStroke(Stroke stroke)
+    {
+        if (stroke.Points.Count > 0)
+            SubmitCanvasAction(CanvasWire.Encode(stroke));
+    }
+
+    private async void SubmitCanvasAction(CanvasAction action)
+    {
+        if (_drawing || !_roundActive || !IsDrawer || _room is null ||
+            _connection?.IsConnected != true || _matchId is not { } matchId)
+            return;
+
+        _drawing = true;
+        var canvas = ucGameBoard.Canvas;
+        canvas.IsReadOnly = true;
+        var roundNumber = _roundNumber;
+        try { await _connection.DrawAsync(_room.RoomId, matchId, roundNumber, action); }
+        catch (Exception exception) { ShowStatus(ServerRequestException.Describe(exception)); }
+        finally
+        {
+            _drawing = false;
+            if (!IsDisposed && _matchId == matchId && _roundNumber == roundNumber && _roundActive && IsDrawer)
+                canvas.IsReadOnly = false;
+        }
+    }
+
+    private void ApplyCanvasAction(CanvasActionApplied notification)
+    {
+        if (notification.Sequence <= _canvasSequence)
+            return;
+        if (notification.Sequence != _canvasSequence + 1)
+        {
+            MessageBox.Show(this, "Nét vẽ không đồng bộ. Bạn sẽ trở về danh sách phòng.");
             Close();
+            return;
         }
+
+        _canvasSequence = notification.Sequence;
+        var canvas = ucGameBoard.Canvas;
+        var action = notification.Action;
+        if (action.Kind == CanvasActionKind.Clear)
+        {
+            canvas.Clear();
+            return;
+        }
+        if (action.Kind == CanvasActionKind.Undo)
+        {
+            canvas.Undo();
+            return;
+        }
+
+        canvas.ApplyRemoteStroke(CanvasWire.Decode(action));
     }
 
-    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    private void ShowStatus(string text)
     {
-        if (keyData == (Keys.Control | Keys.Z) &&
-            ucGameBoard.Visible &&
-            !ucGameBoard.Canvas.IsReadOnly &&
-            ActiveControl is not TextBoxBase)
-        {
-            if (ucGameBoard.Canvas.RequestUndo())
-                return true;
-        }
-        return base.ProcessCmdKey(ref msg, keyData);
-    }
-
-    protected override void OnFormClosing(FormClosingEventArgs e)
-    {
-        if (!IsDesign && !_isLeavingRoom && e.CloseReason == CloseReason.UserClosing)
-        {
-            var res = MessageBox.Show(
-                "Bạn có chắc chắn muốn thoát ứng dụng?",
-                "Xác nhận thoát",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
-            if (res != DialogResult.Yes)
-            {
-                e.Cancel = true;
-                return;
-            }
-            Application.Exit();
-        }
-        base.OnFormClosing(e);
+        if (!IsDisposed)
+            chatBox.AddMessage(new ChatMessage { Sender = "Hệ thống", Text = text, IsSystem = true });
     }
 }

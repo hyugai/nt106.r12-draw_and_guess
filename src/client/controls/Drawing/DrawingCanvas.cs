@@ -20,6 +20,7 @@ public class Stroke
 [ToolboxItem(true)]
 public class DrawingCanvas : Control
 {
+    private static readonly Size LogicalCanvasSize = new(1024, 768);
     private readonly List<Stroke> _strokes = new();
     private Stroke? _current;
     private Bitmap? _backingBitmap;
@@ -47,8 +48,14 @@ public class DrawingCanvas : Control
         get => _isReadOnly;
         set
         {
+            if (_isReadOnly == value)
+                return;
+
             _isReadOnly = value;
             Cursor = value ? Cursors.Default : Cursors.Cross;
+            if (value)
+                _current = null;
+            ReadOnlyChanged?.Invoke();
             Invalidate();
         }
     }
@@ -89,6 +96,11 @@ public class DrawingCanvas : Control
     public event Action? ClearRequested;
     public event Action? UndoRequested;
     public event Action? HistoryChanged;
+    public event Action? ReadOnlyChanged;
+
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool UseServerDrawing { get; set; }
 
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -97,8 +109,8 @@ public class DrawingCanvas : Control
     public void ApplyRemoteStroke(Stroke s)
     {
         if (s == null) return;
-        _strokes.Add(s);
         EnsureBackingBitmap();
+        _strokes.Add(s);
         if (_backingBitmap != null)
         {
             using var g = Graphics.FromImage(_backingBitmap);
@@ -122,8 +134,9 @@ public class DrawingCanvas : Control
 
     public bool RequestUndo()
     {
-        if (_isReadOnly) return false;
-        if (!Undo()) return false;
+        if (_isReadOnly || !CanUndo) return false;
+        if (!UseServerDrawing)
+            Undo();
         UndoRequested?.Invoke();
         return true;
     }
@@ -143,7 +156,9 @@ public class DrawingCanvas : Control
 
     public void RequestClear()
     {
-        Clear();
+        if (_isReadOnly) return;
+        if (!UseServerDrawing)
+            Clear();
         ClearRequested?.Invoke();
     }
 
@@ -160,13 +175,15 @@ public class DrawingCanvas : Control
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        RebuildBackingBitmap();
+        if (!UseServerDrawing)
+            RebuildBackingBitmap();
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (_isReadOnly || e.Button != MouseButtons.Left || Width <= 0 || Height <= 0) return;
+        if (_isReadOnly || e.Button != MouseButtons.Left || Width <= 0 || Height <= 0 ||
+            (UseServerDrawing && !GetCanvasBounds().Contains(e.Location))) return;
 
         var norm = Normalize(e.Location);
         if (_currentTool == DrawTool.Fill)
@@ -178,7 +195,8 @@ public class DrawingCanvas : Control
                 Size = _brushSize,
                 Points = new List<PointF> { norm }
             };
-            ApplyRemoteStroke(fillStroke);
+            if (!UseServerDrawing)
+                ApplyRemoteStroke(fillStroke);
             StrokeCompleted?.Invoke(fillStroke);
             return;
         }
@@ -230,7 +248,24 @@ public class DrawingCanvas : Control
 
         var completed = _current;
         _current = null;
-        ApplyRemoteStroke(completed);
+        if (UseServerDrawing)
+        {
+            var end = Normalize(e.Location);
+            if (completed.Tool == DrawTool.Pen)
+            {
+                if (completed.Points[^1] != end)
+                    completed.Points.Add(end);
+            }
+            else
+            {
+                completed.Points[^1] = end;
+            }
+            Invalidate();
+        }
+        else
+        {
+            ApplyRemoteStroke(completed);
+        }
         StrokeCompleted?.Invoke(completed);
     }
 
@@ -253,11 +288,27 @@ public class DrawingCanvas : Control
         else
         {
             EnsureBackingBitmap();
-            if (_backingBitmap != null)
-                g.DrawImageUnscaled(_backingBitmap, 0, 0);
+            if (UseServerDrawing)
+            {
+                var bounds = GetCanvasBounds();
+                if (_backingBitmap != null)
+                    g.DrawImage(_backingBitmap, bounds);
 
-            if (_current != null)
-                RenderStrokeShape(g, ClientSize, _current);
+                if (_current != null)
+                {
+                    g.TranslateTransform(bounds.X, bounds.Y);
+                    g.ScaleTransform(bounds.Width / LogicalCanvasSize.Width, bounds.Height / LogicalCanvasSize.Height);
+                    RenderStrokeShape(g, LogicalCanvasSize, _current);
+                }
+            }
+            else
+            {
+                if (_backingBitmap != null)
+                    g.DrawImageUnscaled(_backingBitmap, 0, 0);
+
+                if (_current != null)
+                    RenderStrokeShape(g, ClientSize, _current);
+            }
         }
 
         g.Restore(state);
@@ -345,28 +396,38 @@ public class DrawingCanvas : Control
 
     private PointF Normalize(Point p)
     {
-        float nx = Math.Clamp(p.X / (float)Math.Max(1, Width), 0f, 1f);
-        float ny = Math.Clamp(p.Y / (float)Math.Max(1, Height), 0f, 1f);
+        RectangleF bounds = UseServerDrawing ? GetCanvasBounds() : ClientRectangle;
+        float nx = Math.Clamp((p.X - bounds.X) / Math.Max(1, bounds.Width), 0f, 1f);
+        float ny = Math.Clamp((p.Y - bounds.Y) / Math.Max(1, bounds.Height), 0f, 1f);
         return new PointF(nx, ny);
     }
+
+    private RectangleF GetCanvasBounds()
+    {
+        float scale = Math.Min(Math.Max(1, Width - 8) / (float)LogicalCanvasSize.Width,
+            Math.Max(1, Height - 8) / (float)LogicalCanvasSize.Height);
+        float width = LogicalCanvasSize.Width * scale;
+        float height = LogicalCanvasSize.Height * scale;
+        return new RectangleF((Width - width) / 2, (Height - height) / 2, width, height);
+    }
+
+    private Size BackingSize => UseServerDrawing ? LogicalCanvasSize
+        : new Size(Math.Max(1, Width), Math.Max(1, Height));
 
     private static PointF Denormalize(PointF norm, Size size) =>
         new(norm.X * size.Width, norm.Y * size.Height);
 
     private void EnsureBackingBitmap()
     {
-        int w = Math.Max(1, Width);
-        int h = Math.Max(1, Height);
-        if (_backingBitmap != null && _backingBitmap.Width == w && _backingBitmap.Height == h)
+        if (_backingBitmap?.Size == BackingSize)
             return;
         RebuildBackingBitmap();
     }
 
     private void RebuildBackingBitmap()
     {
-        int w = Math.Max(1, Width);
-        int h = Math.Max(1, Height);
-        var next = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+        var size = BackingSize;
+        var next = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(next))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;

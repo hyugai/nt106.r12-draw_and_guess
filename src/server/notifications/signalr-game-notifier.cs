@@ -38,7 +38,7 @@ public sealed class SignalRGameNotifier(
 
     public Task NotifyScoreUpdatedAsync(
         Guid roomId, IReadOnlyList<PlayerScore> scores, CancellationToken ct = default)
-        => Room(roomId).SendAsync("ScoreUpdated", new { RoomId = roomId, Scores = scores }, ct);
+        => Room(roomId).SendAsync("ScoreUpdated", new ScoreUpdatedNotification(roomId, scores), ct);
 
     public Task NotifyRoundEndedAsync(RoundEndedNotification notification, CancellationToken ct = default)
         => Room(notification.RoomId).SendAsync("RoundEnded", notification, ct);
@@ -48,6 +48,12 @@ public sealed class SignalRGameNotifier(
         await Room(result.RoomId).SendAsync("GameOver", result, ct);
         await NotifyRoomStateAsync(result.RoomId, ct);
     }
+
+    public Task NotifyCanvasActionAsync(CanvasActionApplied notification)
+        => Room(notification.RoomId).SendAsync("CanvasActionApplied", notification);
+
+    public Task NotifyMatchCancelledAsync(MatchCancelledNotification notification)
+        => Room(notification.RoomId).SendAsync("MatchCancelled", notification);
 
     private IClientProxy Room(Guid roomId) => hub.Clients.Group(roomId.ToString());
 

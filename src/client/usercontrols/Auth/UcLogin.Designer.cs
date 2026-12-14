@@ -175,7 +175,6 @@ partial class UcLogin
         this.lnkForgot.TabIndex = 6;
         this.lnkForgot.TabStop = true;
         this.lnkForgot.Text = "Quên mật khẩu?";
-        this.lnkForgot.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.lnkForgot_LinkClicked);
         // 
         // lblError
         // 

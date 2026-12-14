@@ -40,8 +40,25 @@ public sealed class GameHub : Hub
         await _gameService.SubmitDrawingAsync(roomId, player.UserId, stroke, Context.ConnectionAborted);
     }
 
+    public Task SubmitCanvasAction(Guid roomId, Guid matchId, int roundNumber, CanvasAction action)
+    {
+        var player = GetRoomPlayer(roomId);
+        return _gameService.SubmitCanvasActionAsync(roomId, player.UserId, matchId, roundNumber,
+            action, Context.ConnectionAborted);
+    }
+
+    public Task SubmitRoundGuess(Guid roomId, Guid matchId, int roundNumber, string guess)
+    {
+        var player = GetRoomPlayer(roomId);
+        return _gameService.SubmitRoundGuessAsync(roomId, player.UserId, matchId, roundNumber,
+            guess, Context.ConnectionAborted);
+    }
+
     public async Task<RoomSnapshot> CreateRoom(CreateRoomRequest request)
     {
+        if (_roomService.GetRoomIdForConnection(Context.ConnectionId) is not null)
+            throw new HubException("Leave your current room first.");
+
         var player = GetCurrentPlayer();
         var snapshot = _roomService.CreateRoom(request, player, Context.ConnectionId);
 
@@ -53,6 +70,9 @@ public sealed class GameHub : Hub
 
     public async Task<RoomSnapshot> JoinRoom(Guid roomId)
     {
+        if (_roomService.GetRoomIdForConnection(Context.ConnectionId) is { } current && current != roomId)
+            throw new HubException("Leave your current room first.");
+
         var player = GetCurrentPlayer();
         var previousConnection = _roomService.GetConnectionId(roomId, player.UserId);
         var snapshot = _roomService.JoinRoom(roomId, player, Context.ConnectionId);
@@ -72,7 +92,7 @@ public sealed class GameHub : Hub
     public async Task LeaveRoom(Guid roomId)
     {
         var player = GetCurrentPlayer();
-        _roomService.LeaveRoom(roomId, player.UserId, Context.ConnectionId);
+        await _gameService.LeaveRoomAsync(roomId, player.UserId, Context.ConnectionId);
 
         var groupName = roomId.ToString();
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
@@ -93,12 +113,11 @@ public sealed class GameHub : Hub
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        var updatedRoom = _roomService.HandleDisconnect(Context.ConnectionId);
-        if (updatedRoom is not null)
+        if (_roomService.GetRoomIdForConnection(Context.ConnectionId) is { } roomId)
         {
-            var groupName = updatedRoom.RoomId.ToString();
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
-            await Clients.Group(groupName).SendAsync("RoomUpdated", updatedRoom);
+            await _gameService.LeaveRoomAsync(roomId, GetCurrentPlayer().UserId, Context.ConnectionId);
+            if (_roomService.GetRoom(roomId) is { } updatedRoom)
+                await Clients.Group(roomId.ToString()).SendAsync("RoomUpdated", updatedRoom);
         }
 
         await Clients.All.SendAsync("RoomListUpdated", _roomService.GetRooms());

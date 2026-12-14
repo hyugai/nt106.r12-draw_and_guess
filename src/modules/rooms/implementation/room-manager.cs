@@ -24,11 +24,13 @@ public sealed class RoomManager : IRoomService
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new ArgumentException("Tên phòng không được để trống.", nameof(request));
 
-        if (request.MaxPlayers is < 2 or > 12)
+        if (request.MaxPlayers is < 2 or > RoomRules.MaximumPlayers)
             throw new ArgumentOutOfRangeException(nameof(request), "Số người chơi tối đa phải từ 2 đến 12.");
+        if (request.RoundCount is < 1 or > RoomRules.MaximumRounds)
+            throw new ArgumentOutOfRangeException(nameof(request), "Số vòng phải từ 1 đến 10.");
 
         var roomId = Guid.NewGuid();
-        var room = new Room(roomId, request.Name.Trim(), player.UserId, request.MaxPlayers);
+        var room = new Room(roomId, request.Name.Trim(), player.UserId, request.MaxPlayers, request.RoundCount);
 
         lock (room.SyncRoot)
         {
@@ -85,46 +87,38 @@ public sealed class RoomManager : IRoomService
     }
 
     public void LeaveRoom(Guid roomId, Guid userId, string connectionId)
+        => TryLeaveRoom(roomId, userId, connectionId);
+
+    public bool TryLeaveRoom(Guid roomId, Guid userId, string connectionId)
+        => TryLeaveRoom(roomId, userId, connectionId, out _);
+
+    private bool TryLeaveRoom(Guid roomId, Guid userId, string connectionId, out RoomSnapshot? snapshot)
     {
+        snapshot = null;
         if (!_rooms.TryGetValue(roomId, out var room))
-            return;
+            return false;
 
         lock (room.SyncRoot)
         {
             if (room.GetConnectionId(userId) != connectionId)
-                return;
+                return false;
 
             _connectionIndex.TryRemove(new KeyValuePair<string, (Guid, Guid)>(connectionId, (roomId, userId)));
             room.RemovePlayer(userId);
             if (room.IsEmpty)
-            {
                 _rooms.TryRemove(roomId, out _);
-            }
+            else
+                snapshot = room.ToSnapshot();
+            return true;
         }
     }
 
     public RoomSnapshot? HandleDisconnect(string connectionId)
-    {
-        if (!_connectionIndex.TryRemove(connectionId, out var entry))
-            return null;
+        => _connectionIndex.TryGetValue(connectionId, out var entry) &&
+            TryLeaveRoom(entry.RoomId, entry.UserId, connectionId, out var snapshot) ? snapshot : null;
 
-        if (!_rooms.TryGetValue(entry.RoomId, out var room))
-            return null;
-
-        lock (room.SyncRoot)
-        {
-            if (room.GetConnectionId(entry.UserId) != connectionId)
-                return null;
-
-            room.RemovePlayer(entry.UserId);
-            if (room.IsEmpty)
-            {
-                _rooms.TryRemove(entry.RoomId, out _);
-                return null;
-            }
-            return room.ToSnapshot();
-        }
-    }
+    public Guid? GetRoomIdForConnection(string connectionId)
+        => _connectionIndex.TryGetValue(connectionId, out var entry) ? entry.RoomId : null;
 
     public RoomSnapshot SetPlayingState(Guid roomId, Guid userId, bool isPlaying, int minimumPlayers = 0)
     {

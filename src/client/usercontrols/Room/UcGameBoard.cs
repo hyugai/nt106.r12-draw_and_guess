@@ -31,6 +31,7 @@ public partial class UcGameBoard : UserControl
         btnUndo.Click += (s, e) => drawingCanvas.RequestUndo();
         btnClear.Click += (s, e) => drawingCanvas.RequestClear();
         drawingCanvas.HistoryChanged += UpdateUndoButtonState;
+        drawingCanvas.ReadOnlyChanged += UpdateUndoButtonState;
 
         _toolTip.SetToolTip(btnUndo, "Hoàn tác (Ctrl+Z)");
         _toolTip.SetToolTip(btnClear, "Xóa toàn bộ");
@@ -114,6 +115,7 @@ public partial class UcGameBoard : UserControl
     private void UpdateUndoButtonState()
     {
         btnUndo.Enabled = !drawingCanvas.IsReadOnly && drawingCanvas.CanUndo;
+        btnClear.Enabled = !drawingCanvas.IsReadOnly;
         btnUndo.Cursor = btnUndo.Enabled ? Cursors.Hand : Cursors.Default;
     }
 

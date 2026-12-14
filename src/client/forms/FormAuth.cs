@@ -3,7 +3,8 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 using Draw___Guess.Home;
-using Draw___Guess.Services;
+using contracts.auth;
+using Draw___Guess.Networking;
 
 namespace Draw___Guess.Auth;
 
@@ -18,11 +19,8 @@ public partial class FormAuth : Form
 
     protected bool IsDesign => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
 
-    [Browsable(false)]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public IAuthService AuthService { get; set; } = new MockAuthService();
-
-    public event Action<string>? AuthenticatedUser;
+    private ServerApi? _api;
+    internal ServerApi Api => _api ??= new ServerApi();
 
     protected override void OnLoad(EventArgs e)
     {
@@ -47,37 +45,39 @@ public partial class FormAuth : Form
         {
             UcLogin login => login.DefaultButton,
             UcRegister register => register.DefaultButton,
-            UcForgotEmail forgot => forgot.DefaultButton,
-            UcOtpReset otp => otp.DefaultButton,
             _ => null
         };
     }
 
-    internal void CompleteAuthentication(string username)
+    internal async Task CompleteAuthenticationAsync(AuthResult session)
     {
-        AuthenticatedUser?.Invoke(username);
+        await using var connection = new GameConnection(Api.BaseAddress, session,
+            SynchronizationContext.Current ?? throw new InvalidOperationException("No WinForms UI context."));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        await connection.ConnectAsync(timeout.Token);
+        if (IsDisposed || Disposing)
+            return;
 
-        var home = new FormHome
-        {
-            CurrentUsername = username
-        };
-
-        bool loggingOut = false;
-        home.LogoutRequested += () =>
-        {
-            loggingOut = true;
-            home.Close();
-            Show();
-            Navigate(new UcLogin());
-        };
-        home.FormClosed += (_, _) =>
-        {
-            if (!loggingOut)
-                Close();
-        };
-
+        using var home = new FormHome(connection, Api);
         Hide();
-        home.Show();
+        try
+        {
+            home.ShowDialog();
+        }
+        finally
+        {
+            if (!IsDisposed && !Disposing)
+            {
+                Navigate(new UcLogin());
+                Show();
+            }
+        }
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _api?.Dispose();
+        base.OnFormClosed(e);
     }
 
     private void CenterHostedControl()

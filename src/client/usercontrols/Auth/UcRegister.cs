@@ -1,3 +1,4 @@
+using Draw___Guess.Networking;
 using System;
 using System.ComponentModel;
 using System.Net.Mail;
@@ -82,7 +83,7 @@ public partial class UcRegister : UserControl
             errorProvider.SetError(txtUsername, "Vui lòng nhập tài khoản.");
             firstError ??= "Vui lòng nhập tài khoản.";
         }
-        if (!IsValidEmail(email))
+        if (email.Length > 0 && !IsValidEmail(email))
         {
             errorProvider.SetError(txtEmail, "Email không đúng định dạng.");
             firstError ??= "Email không đúng định dạng.";
@@ -109,16 +110,14 @@ public partial class UcRegister : UserControl
         btnRegister.Enabled = false;
         try
         {
-            bool ok = await host.AuthService.RegisterAsync(user, email, pass);
-            if (ok)
-            {
+            await host.Api.RegisterAsync(user, pass, email.Length == 0 ? null : email);
+            if (!IsDisposed)
                 host.Navigate(new UcLogin());
-            }
-            else
-            {
-                lblError.Text = "Tài khoản đã tồn tại hoặc thông tin không hợp lệ.";
-                errorProvider.SetError(txtUsername, "Tài khoản đã tồn tại hoặc thông tin không hợp lệ.");
-            }
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed)
+                lblError.Text = ServerRequestException.Describe(exception);
         }
         finally
         {

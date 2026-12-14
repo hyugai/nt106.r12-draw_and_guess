@@ -1,8 +1,16 @@
 namespace contracts.rooms;
 
+public static class RoomRules
+{
+    public const int MinimumRoundPlayers = 3;
+    public const int MaximumPlayers = 12;
+    public const int MaximumRounds = 10;
+}
+
 public sealed record CreateRoomRequest(
     string Name,
-    int MaxPlayers
+    int MaxPlayers,
+    int? RoundCount = null
 );
 
 public sealed record RoomPlayer(
@@ -16,7 +24,8 @@ public sealed record RoomSnapshot(
     Guid HostId,
     int MaxPlayers,
     IReadOnlyList<RoomPlayer> Players,
-    bool IsPlaying
+    bool IsPlaying,
+    int? RoundCount = null
 );
 
 public interface IRoomService
@@ -39,7 +48,9 @@ public interface IRoomService
         Guid roomId,
         Guid userId,
         string connectionId);
+    bool TryLeaveRoom(Guid roomId, Guid userId, string connectionId);
     RoomSnapshot? HandleDisconnect(string connectionId);
+    Guid? GetRoomIdForConnection(string connectionId);
     RoomSnapshot SetPlayingState(Guid roomId, Guid userId, bool isPlaying, int minimumPlayers = 0);
     void EndMatch(Guid roomId);
     string? GetConnectionId(Guid roomId, Guid userId);

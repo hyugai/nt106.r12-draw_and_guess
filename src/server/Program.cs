@@ -88,7 +88,7 @@ if (app.Environment.IsDevelopment())
 app.MapAuthEndpoints();
 
 // game hub
-app.MapHub<GameHub>("/hubs/game");
+app.MapHub<GameHub>("/hubs/game", options => options.CloseOnAuthenticationExpiration = true);
 
 //
 app.Run();

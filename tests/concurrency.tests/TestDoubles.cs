@@ -26,6 +26,8 @@ internal sealed class FakeRoomService : IRoomService
 	public void EndMatch(Guid roomId) => _rooms[roomId] = _rooms[roomId] with { IsPlaying = false };
 	public RoomSnapshot? HandleDisconnect(string connectionId) => null;
 	public string? GetConnectionId(Guid roomId, Guid userId) => null;
+	public Guid? GetRoomIdForConnection(string connectionId) => null;
+	public bool TryLeaveRoom(Guid roomId, Guid userId, string connectionId) => false;
 
 	public RoomSnapshot? GetRoom(Guid roomId)
 		=> _rooms.TryGetValue(roomId, out var room) ? room : null;
@@ -57,6 +59,9 @@ internal sealed class FakeGameNotifier : IGameNotifier
 
 	public Func<RoundEndedNotification, CancellationToken, Task>? OnNotifyRoundEnded { get; set; }
 	public Func<GuessReceivedNotification, CancellationToken, Task>? OnNotifyGuessReceived { get; set; }
+
+	public Task NotifyCanvasActionAsync(CanvasActionApplied notification) => Task.CompletedTask;
+	public Task NotifyMatchCancelledAsync(MatchCancelledNotification notification) => Task.CompletedTask;
 
 	public Task NotifyGameStartedAsync(GameStartedNotification notification, CancellationToken ct = default)
 	{

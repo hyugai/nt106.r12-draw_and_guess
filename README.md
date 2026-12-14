@@ -286,6 +286,12 @@ The server container connects to `postgres:5432`. To diagnose an unhealthy datab
 
 To test the authorized hub, set `DRAW_GUESS_ACCESS_TOKEN` to the token returned by `POST /api/auth/login` and run `dotnet run --project tools/smoke-client`.
 
+### Run the desktop client
+
+On Windows, run `dotnet run --project src/client/client.csproj`. The client defaults to `http://localhost:8080`. Set `DRAW_GUESS_SERVER_URL` to connect to a different server.
+
+Sign in, create or select a room, and share its copyable ID. Each round needs at least three connected players. If a departure brings the room below three, the server cancels the match and returns the remaining players to the room. Use **Lịch sử trận đấu** in the lobby to open completed results.
+
 ## 5. Git workflow — how to add a feature
 
 `main` is the stable release branch; `dev` is the integration branch. The five assigned feature branches are the initial implementation branches, not permanent parallel versions of the application. Merge them through reviewed pull requests, then use short-lived feature/fix branches from the latest `dev`.
