@@ -1,4 +1,4 @@
-﻿using contracts;
+using contracts;
 using contracts.rooms;
 using rooms.implementation;
 
@@ -51,6 +51,8 @@ public sealed class RoomManagerTests
 
         Assert.Single(rejoined.Players);
         Assert.Equal("conn-new", manager.GetConnectionId(room.RoomId, host.UserId));
+        Assert.Null(manager.HandleDisconnect("conn-old"));
+        Assert.Single(manager.GetRoom(room.RoomId)!.Players);
     }
 
     [Fact]

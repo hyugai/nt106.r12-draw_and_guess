@@ -1,12 +1,17 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-    <ItemGroup> 
-        <FrameworkReference Include="Microsoft.AspNetCore.App" /> 
-    </ItemGroup> 
-    
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
 
   <ItemGroup>
     <ProjectReference Include="..\..\contracts\contracts.csproj" />
   </ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="gameplay.tests" />
+		<InternalsVisibleTo Include="concurrency.tests" />
+	</ItemGroup>
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

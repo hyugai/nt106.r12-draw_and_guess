@@ -1,4 +1,4 @@
-﻿using contracts.rooms;
+using contracts.rooms;
 
 namespace rooms.implementation;
 
@@ -61,13 +61,18 @@ internal sealed class Room
         return true;
     }
 
-    public void SetPlaying(Guid requesterId, bool isPlaying)
+    public void SetPlaying(Guid requesterId, bool isPlaying, int minimumPlayers)
     {
         if (HostId != requesterId)
             throw new UnauthorizedAccessException("Chỉ chủ phòng mới có quyền bắt đầu/dừng trận đấu.");
 
+        if (isPlaying && PlayerCount < minimumPlayers)
+            throw new InvalidOperationException($"At least {minimumPlayers} players are required to start.");
+
         IsPlaying = isPlaying;
     }
+
+    public void EndMatch() => IsPlaying = false;
 
     public RoomSnapshot ToSnapshot()
     {

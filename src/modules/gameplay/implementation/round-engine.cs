@@ -1,8 +1,8 @@
-using draw_and_guess.contracts.history;
-using draw_and_guess.contracts.rooms;
-using drawandguess.contracts.gameplay;
+using contracts.history;
+using contracts.rooms;
+using contracts.gameplay;
 
-namespace draw_and_guess.gameplay.implementation;
+namespace gameplay.implementation;
 
 internal sealed class RoundEngine
 {
@@ -24,7 +24,6 @@ internal sealed class RoundEngine
 
 internal sealed class RoomMatchState
 {
-    public object SyncRoot { get; } = new();
     public Guid MatchId { get; } = Guid.NewGuid();
     public Guid RoomId { get; }
     public IReadOnlyList<RoomPlayer> Players { get; }

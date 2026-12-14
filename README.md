@@ -1,6 +1,6 @@
 # Draw & Guess — NT106.R12
 
-A real-time multiplayer drawing and guessing game built with C#, ASP.NET Core, SignalR, WinForms and SQL Server. The server follows a **modular monolith** architecture: separate business modules, one application process, one deployable server image.
+A real-time multiplayer drawing and guessing game built with C#, ASP.NET Core, SignalR, WinForms and PostgreSQL. The server follows a **modular monolith** architecture: separate business modules, one application process, one deployable server image.
 
 > This README defines the intended team workflow and target repository structure. Some files and features may not exist yet. The examples assume .NET 10, Bash/Linux for server development, and Windows for WinForms development. Check the existing `.csproj` files before adding packages or creating duplicate projects.
 
@@ -22,16 +22,16 @@ flowchart TD
         Worker --> History
         Gameplay -->|IGameNotifier| Hub
     end
-    Auth -->|auth schema| DB[(SQL Server)]
+    Auth -->|auth schema| DB[(PostgreSQL)]
     History -->|history schema| DB
 ```
 
 | Component | Responsibility | State |
 | --- | --- | --- |
-| Auth | Registration, login, password verification, identity and JWT issuance | SQL Server: `auth.Users` |
+| Auth | Registration, login, password verification, identity and JWT issuance | PostgreSQL `auth.users` |
 | Rooms | Room creation, membership, host, capacity, connection lifecycle | In memory |
 | Gameplay | Round lifecycle, drawer rotation, secret words, guesses, drawing and scoring | In memory |
-| History | Consume completed-match events, persist and query results | SQL Server: `history.Matches`, `history.MatchPlayers` |
+| History | Consume completed-match events, persist and query results | PostgreSQL `history.matches`, `history.match_players` |
 | Contracts | Public interfaces, DTOs and cross-module events | None |
 | Server | Composition root, HTTP endpoints, SignalR, authentication middleware | No business state |
 | Client | WinForms screens, HTTP/SignalR adapters, local session | Client-side UI/session state |
@@ -94,10 +94,10 @@ nt106.r12-draw_and_guess/
 │   ├── gameplay.tests/
 │   ├── history.tests/
 │   ├── server.tests/
-│   └── concurrency.tests/     # Add when needed
+│   └── concurrency.tests/
 ├── tools/
 │   ├── smoke-client/
-│   └── load-test-client/      # Add when needed
+│   └── load-test-client/
 ├── docs/                      # Optional detailed design/protocol notes
 ├── compose.yaml
 ├── .dockerignore
@@ -127,7 +127,7 @@ The assignment follows the original group responsibilities, translated into conc
 | Bùi Nguyễn Minh Nhật | `feature/gameplay` | Game logic, scoring, drawing and guessing |
 | Võ Lê Lâm Huy | `feature/rooms` | Rooms, sockets/SignalR, real-time communication |
 | Nguyễn Hoàng Anh | `feature/auth` | Data flow, registration, login, client session |
-| Lê Gia Huy | `feature/history` | SQL Server, History, Docker, multi-server infrastructure |
+| Lê Gia Huy | `feature/history` | PostgreSQL, History, Docker, multi-server infrastructure |
 | Võ Nguyễn Quốc Nam | `feature/concurrency` | Async processing, multithreading, timers, concurrent clients and multi-server tests |
 | All members | Short-lived feature/fix branches | Security, data protection and load balancing |
 
@@ -183,10 +183,10 @@ Done when: players can finish a complete match with correct game state and resul
 
 ### 3.4 `feature/history` — Lê Gia Huy
 
-**Own:** `src/modules/history/`, History endpoints, SQL Server/Docker infrastructure, composition root and multi-server routing.
+**Own:** `src/modules/history/`, History endpoints, PostgreSQL/Docker infrastructure, composition root and multi-server routing.
 
 Workflow:
-1. Verify the existing server skeleton, Docker build, SQL Server health and connection configuration. Share working setup instructions before integration.
+1. Verify the existing server skeleton, Docker build, PostgreSQL health and connection configuration. Share working setup instructions before integration.
 2. Define `history.Matches` and `history.MatchPlayers`; coordinate database naming and separate migration history tables with Auth.
 3. Implement `HistoryDbContext`, migrations and transactional persistence. Keep username snapshots in history rather than joining Auth tables.
 4. Implement `IMatchEventPublisher` using a shared singleton `Channel<MatchCompletedEvent>` and a hosted `MatchWorker`. Resolve scoped database services inside a scope for each event.
@@ -229,7 +229,7 @@ UI ownership is assigned here by feature: Auth screens → Hoàng Anh; lobby →
 
 ## 4. Getting started
 
-Prerequisites: Git, matching .NET SDK, Docker Engine/Desktop with Compose v2; Windows with WinForms tooling for the desktop client. SQL Server container support depends on the host architecture and available resources.
+Prerequisites: Git, matching .NET SDK, Docker Engine/Desktop with Compose v2; Windows with WinForms tooling for the desktop client. PostgreSQL container support depends on the host architecture and available resources.
 
 ```bash
 git clone <repository-url>
@@ -242,58 +242,49 @@ docker compose version
 
 If `dev` does not exist yet, the maintainer creates and pushes it from the approved foundation commit first.
 
-Create local secrets from the template. Do not overwrite an existing `.env` or change the SQL password without coordinating with the existing database volume.
+Create a local `.env` with the Compose settings. Use a development database password and the output of `openssl rand -hex 32` as the JWT secret.
 
-```bash
-cp -n .env.example .env
-openssl rand -hex 32   # Use output as JWT_SECRET
+```dotenv
+POSTGRES_DB=draw_and_guess
+POSTGRES_USER=game
+POSTGRES_PASSWORD=<local-password>
+JWT_SECRET=<local-jwt-secret>
 ```
 
-Populate `MSSQL_SA_PASSWORD` with a strong development password and `JWT_SECRET` with a random secret. Use the variable names in the actual Compose configuration. Never commit `.env`.
-
-### Run the server locally (recommended for feature development)
+### Run the server locally
 
 ```bash
-docker compose up -d sqlserver
-docker compose ps
+docker compose up -d postgres
+dotnet tool restore
 ```
 
-SQL Server must publish a localhost port for host-based development. Configure local ASP.NET Core user secrets for the connection string and JWT values; Compose `.env` is not automatically loaded by `dotnet watch`. Example values (replace placeholders locally):
+Configure the host process with the same local database and JWT settings before applying migrations or running the server. Compose passes its own environment to containers.
 
 ```bash
-dotnet user-secrets init --project src/server/server.csproj
-dotnet user-secrets set 'ConnectionStrings:Default' 'Server=localhost,1433;Database=DrawGuess;User Id=sa;Password=<local-password>;Encrypt=True;TrustServerCertificate=True;' --project src/server/server.csproj
-dotnet user-secrets set 'Jwt:Key' '<local-jwt-secret>' --project src/server/server.csproj
-dotnet user-secrets set 'Jwt:Issuer' 'DrawGuess.Server' --project src/server/server.csproj
-dotnet user-secrets set 'Jwt:Audience' 'DrawGuess.Client' --project src/server/server.csproj
+export ConnectionStrings__Default='Host=127.0.0.1;Port=5432;Database=draw_and_guess;Username=game;Password=<local-password>'
+export Jwt__Key='<local-jwt-secret>'
+export Jwt__Issuer='DrawGuess.Server'
+export Jwt__Audience='DrawGuess.Client'
 
+dotnet ef database update --project src/modules/auth/auth.csproj --startup-project src/server/server.csproj --context AuthDbContext
+dotnet ef database update --project src/modules/history/history.csproj --startup-project src/server/server.csproj --context HistoryDbContext
 dotnet watch --project src/server/server.csproj --urls http://localhost:8080
 ```
 
-Use matching database name, host port, issuer and audience from the actual configuration. Apply the module migrations using the team's agreed migration workflow before testing database-backed features.
-
 ### Run the complete Docker stack
 
-Stop a local server using port 8080 first.
+After applying both migrations, use Compose to run the server on port 8080.
 
 ```bash
 docker compose up -d --build
 docker compose ps
 curl -i http://localhost:8080/health
-curl -i http://localhost:8080/health/db  # Development-only, if registered
+curl -i http://localhost:8080/health/db
 ```
 
-The containerized server connects to `sqlserver,1433`, not `localhost`. To rebuild only the server: `docker compose up -d --build server`.
+The server container connects to `postgres:5432`. To diagnose an unhealthy database, run `docker compose logs --tail=100 postgres`.
 
-If SQL Server is unhealthy, diagnose it separately:
-
-```bash
-docker compose ps -a
-docker compose logs --tail=100 sqlserver
-docker inspect "$(docker compose ps -a -q sqlserver)" --format '{{json .State.Health}}'
-```
-
-Do not remove the SQL volume to fix an unexplained error. `docker compose down -v` deletes persisted database data. Do not bypass the health check just to force the server to start.
+To test the authorized hub, set `DRAW_GUESS_ACCESS_TOKEN` to the token returned by `POST /api/auth/login` and run `dotnet run --project tools/smoke-client`.
 
 ## 5. Git workflow — how to add a feature
 
@@ -399,7 +390,7 @@ public interface IAuthService
 
 ```csharp
 // modules/auth/implementation — illustrative implementation signature.
-namespace draw_and_guess.auth.implementation;
+namespace auth.implementation;
 
 internal sealed class AuthService : IAuthService
 {
@@ -424,7 +415,7 @@ app.MapPost("/api/auth/login", async (
 });
 ```
 
-Use the real contract signatures and namespaces in the repository. The endpoint does not access SQL Server or verify password hashes itself.
+Use the real contract signatures and namespaces in the repository. The endpoint does not access PostgreSQL or verify password hashes itself.
 
 ## 7. Testing workflow
 
@@ -447,7 +438,7 @@ dotnet test tests/history.tests
 dotnet test tests/server.tests
 ```
 
-Run concurrency tests once their project exists: `dotnet test tests/concurrency.tests`. From the root, `dotnet test` runs solution tests when the solution is discoverable and all projects are supported on the host. If the solution includes WinForms on Linux, run backend test projects individually or maintain a backend-only solution/filter. Do not disable backend tests to work around a Windows-only client build.
+Run the backend suite with `dotnet test draw-and-guess.sln`. For the PostgreSQL-backed History tests, set `HISTORY_TEST_CONNECTION_STRING` to a disposable test database. On Windows, run the WinForms tests with `dotnet test tests/client.tests/client.tests.csproj`.
 
 ### Example unit test
 
@@ -505,7 +496,7 @@ Replace `gameplay.tests` with the actual test assembly name (which may differ fr
 
 ### Database and asynchronous tests
 
-- Never point automated tests at a shared development or production database. Use a dedicated test SQL Server database/container or a disposable instance. SQLite in-memory is useful for some component tests but cannot validate SQL Server-specific semantics.
+- Never point automated tests at a shared development or production database. Use a dedicated test PostgreSQL database/container or a disposable instance. SQLite in-memory is useful for some component tests but cannot validate PostgreSQL-specific semantics.
 - Use unique IDs and isolated test state; clean up only resources created by the test.
 - When testing the worker, assert eventual persisted data with a bounded timeout or completion signal, not an arbitrary `Task.Delay` followed by an assumption. Test duplicate events and failure paths.
 - When testing concurrency, use controlled overlapping operations and assert invariants (one completion event, no duplicate points, valid membership).
@@ -519,7 +510,6 @@ Confirm method names, signatures, payloads and errors with owners before impleme
 | --- | --- | --- |
 | POST | `/api/auth/register` | Auth |
 | POST | `/api/auth/login` | Auth |
-| GET | `/api/rooms` | Rooms |
 | GET | `/api/history/matches?page=1&pageSize=20` | History |
 | GET | `/api/history/matches/{matchId}` | History |
 | GET | `/health` | Server |
@@ -529,9 +519,9 @@ SignalR endpoint: `/hubs/game`.
 
 | Client invokes | Server sends | Owner |
 | --- | --- | --- |
-| `CreateRoom`, `JoinRoom`, `LeaveRoom` | `RoomUpdated` | Rooms |
+| `GetRooms`, `CreateRoom`, `JoinRoom`, `LeaveRoom` | `RoomUpdated`, `RoomListUpdated` | Rooms |
 | `StartGame` | `GameStarted`, `RoundStarted`, `SecretWordAssigned` (drawer only) | Gameplay |
-| `Draw` | `DrawingReceived` | Gameplay / transport |
+| `SubmitDrawing` | `DrawingReceived` | Gameplay / transport |
 | `SubmitGuess` | `GuessReceived` (safe payload), `ScoreUpdated` | Gameplay |
 | Round timeout / completion (server-driven) | `RoundEnded`, `RoundStarted` or `GameOver` | Gameplay / concurrency |
 
@@ -547,7 +537,7 @@ Login failure should return 401; invalid registration should return 400, duplica
 | M3 Reliability | Disconnect/reconnect, simultaneous actions, database errors, security checks | All |
 | M4 Multiple servers | Two server instances, room allocation, correct routing, load distribution measurements | Gia Huy + Quốc Nam, all validate |
 
-One Docker server container contains all four modules; SQL Server runs in a separate container. Restarting the server loses active rooms, rounds and pending channel events, but successfully committed database records persist in the volume.
+One Docker server container contains all four modules; PostgreSQL runs in a separate container. Restarting the server loses active rooms, rounds and pending channel events, but successfully committed database records persist in the volume.
 
 For the final multi-server requirement, the proposed approach is room-based allocation: all players in a room connect to its owning server. Maintain a shared room directory, server health and consistent JWT signing/validation settings. Route reconnects to the owning server. Different rooms can run on different servers. A generic round-robin proxy or sticky sessions alone do not guarantee that all players joining a room reach its owner. A SignalR backplane alone also does not share game state. Confirm whether the lecturer requires cross-server participation within one room; that would require a more advanced state coordination design. Active-room failover is not guaranteed by the proposed in-memory model.
 

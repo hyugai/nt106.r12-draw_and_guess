@@ -1,6 +1,8 @@
 using Npgsql;
 using server.endpoints;
 using server.hubs;
+using server.notifications;
+using contracts.gameplay;
 using auth;
 using rooms;
 using gameplay;
@@ -11,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 // transport
 builder.Services.AddSignalR();
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton<IGameNotifier, SignalRGameNotifier>();
 
 // modules
 builder.Services.AddAuthModule();

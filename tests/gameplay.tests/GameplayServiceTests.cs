@@ -1,8 +1,8 @@
-using draw_and_guess.contracts;
-using draw_and_guess.contracts.history;
-using draw_and_guess.contracts.rooms;
-using draw_and_guess.gameplay;
-using drawandguess.contracts.gameplay;
+using contracts;
+using contracts.history;
+using contracts.rooms;
+using gameplay;
+using contracts.gameplay;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace gameplay.tests;
@@ -41,10 +41,11 @@ public sealed class GameplayServiceTests
     [Fact]
     public async Task StartGameAsync_RejectsFewerThanThreePlayers()
     {
-        var (sut, _, _, _) = CreateSut(Host, Player2);
+        var (sut, rooms, _, _) = CreateSut(Host, Player2);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => sut.StartGameAsync(RoomId, Host.UserId));
+        Assert.False(rooms.GetRoom(RoomId)!.IsPlaying);
     }
 
     [Fact]
@@ -148,8 +149,9 @@ public sealed class GameplayServiceTests
     [Fact]
     public async Task FullMatch_RotatesDrawersAndPublishesExactlyOneMatchCompletedEvent()
     {
-        var (sut, _, notifier, publisher) = CreateSut(Host, Player2, Player3);
+        var (sut, rooms, notifier, publisher) = CreateSut(Host, Player2, Player3);
         await sut.StartGameAsync(RoomId, Host.UserId);
+        Assert.True(rooms.GetRoom(RoomId)!.IsPlaying);
 
         var expectedDrawers = new[] { Host.UserId, Player2.UserId, Player3.UserId };
         for (int roundIdx = 0; roundIdx < expectedDrawers.Length; roundIdx++)
@@ -174,6 +176,9 @@ public sealed class GameplayServiceTests
         Assert.Equal(RoomId, completed.RoomId);
         Assert.Equal(3, completed.Players.Count);
         Assert.All(completed.Players, p => Assert.True(p.FinalScore > 0));
+        Assert.False(rooms.GetRoom(RoomId)!.IsPlaying);
+        await sut.StartGameAsync(RoomId, Host.UserId);
+        Assert.Equal(2, notifier.GameStarted.Count);
     }
 
     [Fact]
@@ -182,18 +187,34 @@ public sealed class GameplayServiceTests
         var (sut, _, notifier, _) = CreateSut(Host, Player2, Player3);
         await sut.StartGameAsync(RoomId, Host.UserId);
 
-        var internalService = Assert.IsAssignableFrom<draw_and_guess.gameplay.implementation.GameService>(sut);
-        await internalService.HandleRoundTimeoutAsync(RoomId, roundNumber: 99);
+        var internalService = Assert.IsAssignableFrom<gameplay.implementation.GameService>(sut);
+        await internalService.HandleRoundTimeoutAsync(RoomId, notifier.GameStarted.Single().MatchId, roundNumber: 99);
         Assert.Single(notifier.RoundStarted);
 
-        await internalService.HandleRoundTimeoutAsync(RoomId, roundNumber: 1);
+        await internalService.HandleRoundTimeoutAsync(RoomId, notifier.GameStarted.Single().MatchId, roundNumber: 1);
         Assert.Single(notifier.RoundEnded);
         Assert.Equal(2, notifier.RoundStarted.Count);
         Assert.Equal(Player2.UserId, notifier.RoundStarted[1].DrawerId);
     }
 
-    private sealed class FakeRoomService(RoomSnapshot room) : IRoomService
+    private sealed class FakeRoomService(RoomSnapshot snapshot) : IRoomService
     {
+        private RoomSnapshot room = snapshot;
+
+        public RoomSnapshot SetPlayingState(Guid roomId, Guid userId, bool isPlaying, int minimumPlayers = 0)
+        {
+            if (room.HostId != userId)
+                throw new UnauthorizedAccessException();
+            if (isPlaying && room.Players.Count < minimumPlayers)
+                throw new InvalidOperationException();
+
+            return room = room with { IsPlaying = isPlaying };
+        }
+
+        public void EndMatch(Guid roomId) => room = room with { IsPlaying = false };
+        public RoomSnapshot? HandleDisconnect(string connectionId) => null;
+        public string? GetConnectionId(Guid roomId, Guid userId) => null;
+
         public RoomSnapshot CreateRoom(CreateRoomRequest request, PlayerIdentity player, string connectionId) => room;
         public RoomSnapshot JoinRoom(Guid roomId, PlayerIdentity player, string connectionId) => room;
         public RoomSnapshot? GetRoom(Guid roomId) => roomId == room.RoomId ? room : null;

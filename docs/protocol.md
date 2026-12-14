@@ -4,7 +4,6 @@
 | :--- | :--- | :--- | :--- |
 | POST | /api/auth/register | RegisterRequest | AuthResult |
 | POST | /api/auth/login | LoginRequest | AuthResult |
-| GET| /api/rooms | — | RoomSnapshot[] |
 | GET | `/api/history/matches?page=1&pageSize=20` | Bearer JWT | `MatchSummary[]` |
 | GET | `/api/history/matches/{matchId}` | Bearer JWT | `MatchDetails` |
 | GET| /health | — | Health status |
@@ -15,24 +14,29 @@ History requests with a missing or invalid bearer token or user ID return HTTP 4
 
 # SignalR client-to-server methods
 
+Connect to `/hubs/game` with the JWT from Auth. `GetRooms` returns the current room list.
+
 | Method | Payload |
 | :--- | :--- |
+| GetRooms | — |
 | CreateRoom | CreateRoomRequest |
 | JoinRoom | RoomId |
 | LeaveRoom | RoomId |
 | StartGame | RoomId |
 | SubmitGuess | RoomId, Guess |
-| Draw | RoomId, DrawingStroke |
+| SubmitDrawing | RoomId, DrawingStroke |
 
 # SignalR server-to-client events
 
 | Event | Receiver |
 | :--- | :--- |
 | RoomUpdated | Room members |
+| RoomListUpdated | Connected clients |
 | GameStarted | Room members |
 | RoundStarted | Room members |
 | SecretWordAssigned | Drawer only |
 | DrawingReceived | Authorized room members |
+| GuessReceived | Room members |
 | ScoreUpdated | Room members |
 | RoundEnded | Room members |
 | GameOver | Room members |

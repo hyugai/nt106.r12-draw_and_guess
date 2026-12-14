@@ -24,21 +24,19 @@ public sealed class GameHub : Hub
 
     public async Task StartGame(Guid roomId)
     {
-        var player = GetCurrentPlayer();
-        _roomService.SetPlayingState(roomId, player.UserId, true);
+        var player = GetRoomPlayer(roomId);
         await _gameService.StartGameAsync(roomId, player.UserId, Context.ConnectionAborted);
-        await Clients.All.SendAsync("RoomListUpdated", _roomService.GetRooms());
     }
 
     public async Task SubmitGuess(Guid roomId, string guess)
     {
-        var player = GetCurrentPlayer();
+        var player = GetRoomPlayer(roomId);
         await _gameService.SubmitGuessAsync(roomId, player.UserId, guess, Context.ConnectionAborted);
     }
 
     public async Task SubmitDrawing(Guid roomId, DrawingStroke stroke)
     {
-        var player = GetCurrentPlayer();
+        var player = GetRoomPlayer(roomId);
         await _gameService.SubmitDrawingAsync(roomId, player.UserId, stroke, Context.ConnectionAborted);
     }
 
@@ -56,9 +54,13 @@ public sealed class GameHub : Hub
     public async Task<RoomSnapshot> JoinRoom(Guid roomId)
     {
         var player = GetCurrentPlayer();
+        var previousConnection = _roomService.GetConnectionId(roomId, player.UserId);
         var snapshot = _roomService.JoinRoom(roomId, player, Context.ConnectionId);
 
         var groupName = snapshot.RoomId.ToString();
+        if (previousConnection is not null && previousConnection != Context.ConnectionId)
+            await Groups.RemoveFromGroupAsync(previousConnection, groupName);
+
         await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
 
         await Clients.Group(groupName).SendAsync("RoomUpdated", snapshot);
@@ -101,6 +103,15 @@ public sealed class GameHub : Hub
 
         await Clients.All.SendAsync("RoomListUpdated", _roomService.GetRooms());
         await base.OnDisconnectedAsync(exception);
+    }
+
+    private PlayerIdentity GetRoomPlayer(Guid roomId)
+    {
+        var player = GetCurrentPlayer();
+        if (_roomService.GetConnectionId(roomId, player.UserId) != Context.ConnectionId)
+            throw new HubException("You must join the room before playing.");
+
+        return player;
     }
 
     private PlayerIdentity GetCurrentPlayer()

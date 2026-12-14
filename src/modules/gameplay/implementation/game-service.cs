@@ -1,102 +1,72 @@
 using System.Collections.Concurrent;
-using draw_and_guess.contracts.history;
-using draw_and_guess.contracts.rooms;
-using drawandguess.contracts.gameplay;
+using contracts.gameplay;
+using contracts.history;
+using contracts.rooms;
 
-namespace draw_and_guess.gameplay.implementation;
+namespace gameplay.implementation;
 
 internal sealed class GameService(
-    IRoomService? roomService = null,
-    IGameNotifier? notifier = null,
-    IMatchEventPublisher? matchEventPublisher = null) : IGameService
+    IRoomService rooms,
+    IGameNotifier notifier,
+    IMatchEventPublisher publisher,
+    IRoundTimer timer,
+    IGameSynchronizer synchronizer,
+    TimeSpan? roundDuration = null) : IGameService
 {
     private const int MinPlayersToStart = 3;
+    private readonly TimeSpan _roundDuration = roundDuration ?? TimeSpan.FromSeconds(60);
     private readonly ConcurrentDictionary<Guid, RoomMatchState> _matches = new();
 
-    public async Task StartGameAsync(Guid roomId, Guid callerId, CancellationToken ct = default)
-    {
-        if (roomService is null)
-            throw new InvalidOperationException("IRoomService is not registered.");
-
-        var room = roomService.GetRoom(roomId)
-            ?? throw new InvalidOperationException("Room not found.");
-
-        if (room.HostId != callerId)
-            throw new UnauthorizedAccessException("Only the host can start the game.");
-
-        if (room.Players.Count < MinPlayersToStart)
-            throw new InvalidOperationException($"At least {MinPlayersToStart} players are required to start.");
-
-        var match = new RoomMatchState(roomId, room.Players.ToArray());
-        if (!_matches.TryAdd(roomId, match))
-            throw new InvalidOperationException("A match is already in progress in this room.");
-
-        GameStartedNotification gameStarted;
-        RoundStartedNotification roundStarted;
-        Guid drawerId;
-        SecretWordAssignedNotification secretWord;
-
-        lock (match.SyncRoot)
+    public Task StartGameAsync(Guid roomId, Guid callerId, CancellationToken ct = default)
+        => synchronizer.ExecuteRoomActionAsync(roomId, () =>
         {
-            gameStarted = new GameStartedNotification(match.MatchId, roomId, match.TotalRounds, match.SnapshotScores());
-            roundStarted = match.CreateRoundStartedNotification();
-            drawerId = match.CurrentDrawerId;
-            secretWord = match.CreateSecretWordNotification();
-        }
+            if (_matches.ContainsKey(roomId))
+                throw new InvalidOperationException("A match is already in progress in this room.");
 
-        if (notifier is not null)
-        {
-            await notifier.NotifyGameStartedAsync(gameStarted, ct);
-            await notifier.NotifyRoundStartedAsync(roundStarted, ct);
-            await notifier.NotifySecretWordAssignedAsync(drawerId, secretWord, ct);
-        }
-    }
+            var room = rooms.SetPlayingState(roomId, callerId, isPlaying: true, minimumPlayers: MinPlayersToStart);
+            var match = new RoomMatchState(roomId, room.Players);
+            _matches[roomId] = match;
+            try
+            {
+                ScheduleTimer(match);
+            }
+            catch
+            {
+                _matches.TryRemove(roomId, out _);
+                rooms.EndMatch(roomId);
+                throw;
+            }
 
-    public async Task SubmitDrawingAsync(Guid roomId, Guid callerId, DrawingStroke stroke, CancellationToken ct = default)
+            var started = new GameStartedNotification(match.MatchId, roomId, match.TotalRounds, match.SnapshotScores());
+            var actions = new List<Func<Task>> { () => notifier.NotifyGameStartedAsync(started) };
+            AddRoundStartedActions(match, actions);
+            return actions;
+        }, ct);
+
+    public Task SubmitDrawingAsync(Guid roomId, Guid callerId, DrawingStroke stroke, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(stroke);
         if (!IsValidStroke(stroke))
             throw new ArgumentException("Invalid drawing stroke.", nameof(stroke));
 
-        if (!_matches.TryGetValue(roomId, out var match))
-            throw new InvalidOperationException("No active match in this room.");
-
-        lock (match.SyncRoot)
+        return synchronizer.ExecuteRoomActionAsync(roomId, () =>
         {
-            if (match.IsCompleted)
-                throw new InvalidOperationException("Match has already completed.");
-
-            if (!match.IsParticipant(callerId) || match.CurrentDrawerId != callerId)
+            var match = GetMatch(roomId);
+            if (match.CurrentDrawerId != callerId)
                 throw new UnauthorizedAccessException("Only the current drawer can draw.");
-        }
 
-        if (notifier is not null)
-            await notifier.NotifyDrawingReceivedAsync(roomId, callerId, stroke, ct);
+            return [() => notifier.NotifyDrawingReceivedAsync(roomId, callerId, stroke)];
+        }, ct);
     }
 
-    public async Task SubmitGuessAsync(Guid roomId, Guid callerId, string guess, CancellationToken ct = default)
+    public Task SubmitGuessAsync(Guid roomId, Guid callerId, string guess, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(guess) || guess.Trim().Length > 100)
             throw new ArgumentException("Guess must be between 1 and 100 characters.", nameof(guess));
 
-        if (!_matches.TryGetValue(roomId, out var match))
-            throw new InvalidOperationException("No active match in this room.");
-
-        string trimmedGuess = guess.Trim();
-        GuessReceivedNotification guessNotification;
-        IReadOnlyList<PlayerScore>? updatedScores = null;
-        RoundEndedNotification? roundEnded = null;
-        RoundStartedNotification? nextRoundStarted = null;
-        Guid nextDrawerId = Guid.Empty;
-        SecretWordAssignedNotification? nextSecretWord = null;
-        GameOverResult? gameOver = null;
-        MatchCompletedEvent? completedEvent = null;
-
-        lock (match.SyncRoot)
+        return synchronizer.ExecuteRoomActionAsync(roomId, () =>
         {
-            if (match.IsCompleted)
-                throw new InvalidOperationException("Match has already completed.");
-
+            var match = GetMatch(roomId);
             if (!match.IsParticipant(callerId))
                 throw new UnauthorizedAccessException("Caller is not a participant in this match.");
 
@@ -107,116 +77,87 @@ internal sealed class GameService(
                 throw new InvalidOperationException("Player has already guessed the word in this round.");
 
             var player = match.Players.First(p => p.UserId == callerId);
-            bool isCorrect = string.Equals(
-                RoundEngine.NormalizeGuess(trimmedGuess),
-                match.SecretWord,
-                StringComparison.Ordinal);
+            var correct = RoundEngine.NormalizeGuess(guess) == match.SecretWord;
+            var guessEvent = new GuessReceivedNotification(
+                roomId, callerId, player.Username, correct ? "guessed the word!" : guess.Trim(), correct);
+            if (!correct)
+                return [() => notifier.NotifyGuessReceivedAsync(guessEvent)];
 
-            if (!isCorrect)
+            var guessOrder = match.GuessedPlayerIds.Count;
+            match.GuessedPlayerIds.Add(callerId);
+            match.Scores[callerId] += ScoreCalculator.CalculateGuesserPoints(guessOrder);
+            match.Scores[match.CurrentDrawerId] += ScoreCalculator.DrawerPointsPerCorrectGuess;
+
+            var scores = match.SnapshotScores();
+            var actions = new List<Func<Task>>
             {
-                guessNotification = new GuessReceivedNotification(roomId, callerId, player.Username, trimmedGuess, IsCorrect: false);
-            }
-            else
-            {
-                int guessOrder = match.GuessedPlayerIds.Count;
-                match.GuessedPlayerIds.Add(callerId);
-                match.Scores[callerId] += ScoreCalculator.CalculateGuesserPoints(guessOrder);
-                match.Scores[match.CurrentDrawerId] += ScoreCalculator.DrawerPointsPerCorrectGuess;
+                () => notifier.NotifyGuessReceivedAsync(guessEvent),
+                () => notifier.NotifyScoreUpdatedAsync(roomId, scores)
+            };
+            if (match.GuessedPlayerIds.Count == match.Players.Count - 1)
+                FinishRound(match, actions);
 
-                updatedScores = match.SnapshotScores();
-                guessNotification = new GuessReceivedNotification(roomId, callerId, player.Username, "guessed the word!", IsCorrect: true);
-
-                if (match.GuessedPlayerIds.Count >= match.Players.Count - 1)
-                {
-                    roundEnded = match.CreateRoundEndedNotification();
-                    if (match.TryAdvanceOrComplete(out gameOver, out completedEvent))
-                    {
-                        nextRoundStarted = match.CreateRoundStartedNotification();
-                        nextDrawerId = match.CurrentDrawerId;
-                        nextSecretWord = match.CreateSecretWordNotification();
-                    }
-                    else
-                    {
-                        _matches.TryRemove(roomId, out _);
-                    }
-                }
-            }
-        }
-
-        if (notifier is not null)
-        {
-            await notifier.NotifyGuessReceivedAsync(guessNotification, ct);
-            if (updatedScores is not null)
-                await notifier.NotifyScoreUpdatedAsync(roomId, updatedScores, ct);
-        }
-
-        await PublishRoundTransitionAsync(roomId, roundEnded, nextRoundStarted, nextDrawerId, nextSecretWord, gameOver, completedEvent, ct);
+            return actions;
+        }, ct);
     }
 
-    internal async Task HandleRoundTimeoutAsync(Guid roomId, int roundNumber, CancellationToken ct = default)
+    internal Task HandleRoundTimeoutAsync(Guid roomId, Guid matchId, int roundNumber, CancellationToken ct = default)
+        => synchronizer.ExecuteRoomActionAsync(roomId, () =>
+        {
+            if (!_matches.TryGetValue(roomId, out var match) ||
+                match.MatchId != matchId || match.RoundNumber != roundNumber)
+            {
+                return [];
+            }
+
+            var actions = new List<Func<Task>>();
+            FinishRound(match, actions);
+            return actions;
+        }, ct);
+
+    private RoomMatchState GetMatch(Guid roomId)
+        => _matches.TryGetValue(roomId, out var match)
+            ? match
+            : throw new InvalidOperationException("No active match in this room.");
+
+    private void ScheduleTimer(RoomMatchState match)
+        => timer.StartRoundTimer(match.RoomId, match.RoundNumber, _roundDuration,
+            (roomId, roundNumber, token) => HandleRoundTimeoutAsync(roomId, match.MatchId, roundNumber, token));
+
+    private void AddRoundStartedActions(RoomMatchState match, List<Func<Task>> actions)
     {
-        if (!_matches.TryGetValue(roomId, out var match))
+        var started = match.CreateRoundStartedNotification();
+        var secret = match.CreateSecretWordNotification();
+        actions.Add(() => notifier.NotifyRoundStartedAsync(started));
+        actions.Add(() => notifier.NotifySecretWordAssignedAsync(started.DrawerId, secret));
+    }
+
+    private void FinishRound(RoomMatchState match, List<Func<Task>> actions)
+    {
+        var ended = match.CreateRoundEndedNotification();
+        actions.Add(() => notifier.NotifyRoundEndedAsync(ended));
+
+        if (match.TryAdvanceOrComplete(out var gameOver, out var completed))
+        {
+            ScheduleTimer(match);
+            AddRoundStartedActions(match, actions);
             return;
-
-        RoundEndedNotification? roundEnded;
-        RoundStartedNotification? nextRoundStarted = null;
-        Guid nextDrawerId = Guid.Empty;
-        SecretWordAssignedNotification? nextSecretWord = null;
-        GameOverResult? gameOver = null;
-        MatchCompletedEvent? completedEvent = null;
-
-        lock (match.SyncRoot)
-        {
-            if (match.IsCompleted || match.RoundNumber != roundNumber)
-                return;
-
-            roundEnded = match.CreateRoundEndedNotification();
-            if (match.TryAdvanceOrComplete(out gameOver, out completedEvent))
-            {
-                nextRoundStarted = match.CreateRoundStartedNotification();
-                nextDrawerId = match.CurrentDrawerId;
-                nextSecretWord = match.CreateSecretWordNotification();
-            }
-            else
-            {
-                _matches.TryRemove(roomId, out _);
-            }
         }
 
-        await PublishRoundTransitionAsync(roomId, roundEnded, nextRoundStarted, nextDrawerId, nextSecretWord, gameOver, completedEvent, ct);
-    }
+        timer.CancelRoomTimer(match.RoomId);
+        _matches.TryRemove(match.RoomId, out _);
+        rooms.EndMatch(match.RoomId);
 
-    private async Task PublishRoundTransitionAsync(
-        Guid roomId,
-        RoundEndedNotification? roundEnded,
-        RoundStartedNotification? nextRoundStarted,
-        Guid nextDrawerId,
-        SecretWordAssignedNotification? nextSecretWord,
-        GameOverResult? gameOver,
-        MatchCompletedEvent? completedEvent,
-        CancellationToken ct)
-    {
-        if (notifier is not null)
-        {
-            if (roundEnded is not null)
-                await notifier.NotifyRoundEndedAsync(roundEnded, ct);
-
-            if (nextRoundStarted is not null && nextSecretWord is not null)
-            {
-                await notifier.NotifyRoundStartedAsync(nextRoundStarted, ct);
-                await notifier.NotifySecretWordAssignedAsync(nextDrawerId, nextSecretWord, ct);
-            }
-
-            if (gameOver is not null)
-                await notifier.NotifyGameOverAsync(gameOver, ct);
-        }
-
-        if (completedEvent is not null && matchEventPublisher is not null)
-            await matchEventPublisher.PublishAsync(completedEvent, ct);
+        if (completed is not null)
+            actions.Insert(0, () => publisher.PublishAsync(completed).AsTask());
+        if (gameOver is not null)
+            actions.Add(() => notifier.NotifyGameOverAsync(gameOver));
     }
 
     private static bool IsValidStroke(DrawingStroke stroke)
-        => float.IsFinite(stroke.Start.X)
+        => stroke.Start is not null
+           && stroke.End is not null
+           && float.IsFinite(stroke.Start.X)
            && float.IsFinite(stroke.Start.Y)
            && float.IsFinite(stroke.End.X)
            && float.IsFinite(stroke.End.Y)

@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using contracts;
 using contracts.rooms;
 
@@ -49,8 +49,12 @@ public sealed class RoomManager : IRoomService
             if (!_rooms.ContainsKey(roomId))
                 throw new KeyNotFoundException("Phòng đã đóng.");
 
+            var previousConnection = room.GetConnectionId(player.UserId);
             room.AddOrReconnectPlayer(player.UserId, player.Username, connectionId);
             _connectionIndex[connectionId] = (roomId, player.UserId);
+            if (previousConnection is not null && previousConnection != connectionId)
+                _connectionIndex.TryRemove(new KeyValuePair<string, (Guid, Guid)>(previousConnection, (roomId, player.UserId)));
+
             return room.ToSnapshot();
         }
     }
@@ -82,13 +86,15 @@ public sealed class RoomManager : IRoomService
 
     public void LeaveRoom(Guid roomId, Guid userId, string connectionId)
     {
-        _connectionIndex.TryRemove(connectionId, out _);
-
         if (!_rooms.TryGetValue(roomId, out var room))
             return;
 
         lock (room.SyncRoot)
         {
+            if (room.GetConnectionId(userId) != connectionId)
+                return;
+
+            _connectionIndex.TryRemove(new KeyValuePair<string, (Guid, Guid)>(connectionId, (roomId, userId)));
             room.RemovePlayer(userId);
             if (room.IsEmpty)
             {
@@ -107,6 +113,9 @@ public sealed class RoomManager : IRoomService
 
         lock (room.SyncRoot)
         {
+            if (room.GetConnectionId(entry.UserId) != connectionId)
+                return null;
+
             room.RemovePlayer(entry.UserId);
             if (room.IsEmpty)
             {
@@ -117,15 +126,29 @@ public sealed class RoomManager : IRoomService
         }
     }
 
-    public RoomSnapshot SetPlayingState(Guid roomId, Guid userId, bool isPlaying)
+    public RoomSnapshot SetPlayingState(Guid roomId, Guid userId, bool isPlaying, int minimumPlayers = 0)
     {
         if (!_rooms.TryGetValue(roomId, out var room))
             throw new KeyNotFoundException("Không tìm thấy phòng.");
 
         lock (room.SyncRoot)
         {
-            room.SetPlaying(userId, isPlaying);
+            if (!_rooms.ContainsKey(roomId))
+                throw new KeyNotFoundException("Không tìm thấy phòng.");
+
+            room.SetPlaying(userId, isPlaying, minimumPlayers);
             return room.ToSnapshot();
+        }
+    }
+
+    public void EndMatch(Guid roomId)
+    {
+        if (_rooms.TryGetValue(roomId, out var room))
+        {
+            lock (room.SyncRoot)
+            {
+                room.EndMatch();
+            }
         }
     }
 }
