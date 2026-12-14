@@ -12,15 +12,18 @@ internal sealed class CreateRoomDialog : Form
         Text = "Tạo phòng";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        ClientSize = new Size(370, 205);
         MaximizeBox = MinimizeBox = false;
+        // Co giãn theo nội dung để nhãn không bị xuống dòng và nút không bị tràn khi scale DPI.
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
 
-        var name = new TextBox { Text = $"Phòng của {username}", MaxLength = 64, Dock = DockStyle.Fill };
+        var name = new TextBox { Text = $"Phòng của {username}", MaxLength = 64, Width = 240, Anchor = AnchorStyles.Left | AnchorStyles.Right };
         var capacity = new NumericUpDown
         {
-            Minimum = RoomRules.MinimumRoundPlayers, Maximum = RoomRules.MaximumPlayers, Value = 8
+            Minimum = RoomRules.MinimumRoundPlayers, Maximum = RoomRules.MaximumPlayers, Value = 8,
+            Width = 90, Anchor = AnchorStyles.Left
         };
-        var rounds = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        var rounds = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240, Anchor = AnchorStyles.Left | AnchorStyles.Right };
         rounds.Items.Add("Mỗi người vẽ một vòng");
         foreach (var count in Enumerable.Range(1, RoomRules.MaximumRounds))
             rounds.Items.Add(count);
@@ -28,16 +31,26 @@ internal sealed class CreateRoomDialog : Form
 
         var create = new Button { Text = "Tạo phòng", AutoSize = true };
         var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel, AutoSize = true };
-        var actions = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill };
+        var actions = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.RightToLeft, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Anchor = AnchorStyles.Right, Margin = new Padding(0, 12, 0, 0)
+        };
         actions.Controls.AddRange([cancel, create]);
-        var layout = new TableLayoutPanel { ColumnCount = 2, RowCount = 4, Dock = DockStyle.Fill, Padding = new Padding(16) };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.Controls.Add(new Label { Text = "Tên phòng", AutoSize = true }, 0, 0);
+        var layout = new TableLayoutPanel
+        {
+            ColumnCount = 2, RowCount = 4, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(16)
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        for (int row = 0; row < 4; row++)
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.Controls.Add(CreateFieldLabel("Tên phòng"), 0, 0);
         layout.Controls.Add(name, 1, 0);
-        layout.Controls.Add(new Label { Text = "Số người tối đa", AutoSize = true }, 0, 1);
+        layout.Controls.Add(CreateFieldLabel("Số người tối đa"), 0, 1);
         layout.Controls.Add(capacity, 1, 1);
-        layout.Controls.Add(new Label { Text = "Số vòng", AutoSize = true }, 0, 2);
+        layout.Controls.Add(CreateFieldLabel("Số vòng"), 0, 2);
         layout.Controls.Add(rounds, 1, 2);
         layout.Controls.Add(actions, 0, 3);
         layout.SetColumnSpan(actions, 2);
@@ -57,6 +70,11 @@ internal sealed class CreateRoomDialog : Form
             DialogResult = DialogResult.OK;
         };
     }
+
+    private static Label CreateFieldLabel(string text) => new()
+    {
+        Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 6)
+    };
 }
 
 internal sealed class RoomBrowser : Form

@@ -23,7 +23,7 @@ internal sealed class MatchHistoryDialog : Form
     private sealed record Entry(MatchSummary Match)
     {
         public override string ToString()
-            => $"{Match.CompletedAt.LocalDateTime:g}  ·  {Match.PlayerCount} người  ·  {Match.PersonalScore} điểm";
+            => $"{Match.CompletedAt.LocalDateTime.ToString("dd'/'MM'/'yyyy HH:mm")}  ·  {Match.PlayerCount} người  ·  {Match.PersonalScore} điểm";
     }
 
     public bool SessionExpired { get; private set; }
@@ -93,7 +93,7 @@ internal sealed class MatchHistoryDialog : Form
             {
                 var scores = string.Join(Environment.NewLine,
                     match.Players.Select(player => $"{player.Username}: {player.FinalScore} điểm"));
-                MessageBox.Show(this, scores, $"Kết quả · {match.CompletedAt.LocalDateTime:g}");
+                MessageBox.Show(this, scores, $"Kết quả · {match.CompletedAt.LocalDateTime.ToString("dd'/'MM'/'yyyy HH:mm")}");
             }
         }
         catch (Exception exception) { ShowError(exception); }
