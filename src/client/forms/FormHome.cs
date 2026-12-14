@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using contracts.rooms;
+using Draw___Guess.Controls;
 using Draw___Guess.Networking;
 using Draw___Guess.Room;
 
@@ -9,9 +10,12 @@ public partial class FormHome : Form
 {
     private readonly GameConnection? _connection;
     private readonly ServerApi? _api;
-    private readonly Button _browse = new() { Text = "Danh sách phòng", Width = 145 };
-    private readonly Button _history = new() { Text = "Lịch sử trận đấu", Width = 145 };
+    private readonly RoundedButton _browse = CreateActionButton("DANH SÁCH PHÒNG");
+    private readonly RoundedButton _history = CreateActionButton("LỊCH SỬ TRẬN ĐẤU");
     private readonly System.Windows.Forms.Timer _sessionTimer = new() { Interval = 1000 };
+
+    /// <summary>True khi người dùng bấm Đăng xuất (khác với đóng cửa sổ hay hết phiên).</summary>
+    internal bool LogoutRequested { get; private set; }
     private bool _busy;
 
     public FormHome()
@@ -39,13 +43,15 @@ public partial class FormHome : Form
         };
         btnCreateRoom.Click += CreateRoom;
         btnJoin.Click += JoinRoom;
-        btnLogout.Click += (_, _) => Close();
+        btnLogout.Click += (_, _) =>
+        {
+            LogoutRequested = true;
+            Close();
+        };
         _browse.Click += BrowseRooms;
         _history.Click += ShowHistory;
 
-        var actions = new FlowLayoutPanel { Bounds = new Rectangle(170, 224, 380, 38) };
-        actions.Controls.AddRange([_browse, _history]);
-        pnlBody.Controls.Add(actions);
+        pnlBody.Controls.AddRange([_browse, _history]);
         _sessionTimer.Tick += CheckSession;
     }
 
@@ -55,6 +61,7 @@ public partial class FormHome : Form
         if (_connection is null)
             return;
 
+        LayoutActionButtons();
         _connection.Notification += OnNotification;
         _sessionTimer.Start();
         UpdateActions();
@@ -105,6 +112,37 @@ public partial class FormHome : Form
         base.OnResize(e);
         if (pnlBody is not null && pnlTop is not null)
             CenterBodyPanel();
+    }
+
+    private static RoundedButton CreateActionButton(string text) => new()
+    {
+        Text = text,
+        CornerRadius = 14,
+        Cursor = Cursors.Hand,
+        FlatStyle = FlatStyle.Flat,
+        Font = new Font("Arial", 9.5F, FontStyle.Bold, GraphicsUnit.Point),
+        ForeColor = Color.White,
+        NormalColor = Color.FromArgb(47, 46, 148),
+        HoverColor = Color.FromArgb(75, 72, 184),
+        PressedColor = Color.FromArgb(36, 35, 118),
+        IconType = ButtonIconType.None,
+        UseVisualStyleBackColor = false
+    };
+
+    // Hai nút này tạo bằng code sau khi Designer đã scale theo font/DPI,
+    // nên đặt vị trí theo các control đã scale thay vì toạ độ cứng.
+    private void LayoutActionButtons()
+    {
+        _browse.FlatAppearance.BorderSize = 0;
+        _history.FlatAppearance.BorderSize = 0;
+
+        int gap = btnJoin.Left - txtRoomCode.Right;
+        int width = (btnCreateRoom.Width - gap) / 2;
+        int top = lblStatusError.Bottom + gap;
+        int height = btnJoin.Height;
+
+        _browse.Bounds = new Rectangle(btnCreateRoom.Left, top, width, height);
+        _history.Bounds = new Rectangle(btnCreateRoom.Right - width, top, width, height);
     }
 
     private void CenterBodyPanel()

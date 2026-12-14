@@ -1,6 +1,8 @@
 using System;
 using System.ComponentModel;
 using System.Drawing;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Draw___Guess.Home;
 using contracts.auth;
@@ -77,24 +79,65 @@ public partial class FormAuth : Form
         }
     }
 
+    // Vẽ cả cửa sổ vào buffer (WS_EX_COMPOSITED) để các control nền trong suốt
+    // không nhấp nháy khi đổi màn hình đăng nhập / đăng ký.
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
+            return cp;
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+    private const int WM_SETREDRAW = 0x000B;
+
     public void Navigate(UserControl uc)
     {
         if (uc == null) return;
 
-        foreach (Control existing in pnlHost.Controls)
-            existing.Dispose();
-
-        pnlHost.Controls.Clear();
-        uc.Anchor = AnchorStyles.None;
-        pnlHost.Controls.Add(uc);
-        CenterHostedControl();
-
-        AcceptButton = uc switch
+        // Tắt vẽ lại trong lúc đổi control để không thấy khung trống
+        // hay control mới "nhảy" từ góc (0,0) vào giữa.
+        bool redrawOff = IsHandleCreated;
+        if (redrawOff)
+            SendMessage(Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);
+        pnlHost.SuspendLayout();
+        try
         {
-            UcLogin login => login.DefaultButton,
-            UcRegister register => register.DefaultButton,
-            _ => null
-        };
+            var old = pnlHost.Controls.Cast<Control>().ToArray();
+
+            uc.Anchor = AnchorStyles.None;
+            uc.Visible = false;
+            pnlHost.Controls.Add(uc);
+            uc.BringToFront();
+            CenterHostedControl();
+            uc.Visible = true;
+
+            foreach (var existing in old)
+            {
+                pnlHost.Controls.Remove(existing);
+                existing.Dispose();
+            }
+
+            AcceptButton = uc switch
+            {
+                UcLogin login => login.DefaultButton,
+                UcRegister register => register.DefaultButton,
+                _ => null
+            };
+        }
+        finally
+        {
+            pnlHost.ResumeLayout(true);
+            if (redrawOff)
+            {
+                SendMessage(Handle, WM_SETREDRAW, new IntPtr(1), IntPtr.Zero);
+                Refresh();
+            }
+        }
     }
 
     internal async Task CompleteAuthenticationAsync(AuthResult session, bool remember)
@@ -118,8 +161,10 @@ public partial class FormAuth : Form
         }
         finally
         {
-            // Rời màn hình chính (đăng xuất hoặc đóng) thì quay về đăng nhập và xoá phiên đã nhớ.
-            Sessions.SignOut();
+            // Chỉ xoá phiên đã nhớ khi bấm Đăng xuất hoặc token hết hạn;
+            // đóng cửa sổ thì giữ lại để lần mở app sau tự đăng nhập.
+            if (home.LogoutRequested || connection.IsExpired)
+                Sessions.SignOut();
             if (!IsDisposed && !Disposing)
             {
                 Navigate(new UcLogin());
