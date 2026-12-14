@@ -61,7 +61,7 @@ nunit-*.xml
 *.csproj.user
 *.suo
 #
-/plans/
+#/plans/
 .env
 .env.*
 !.env.example

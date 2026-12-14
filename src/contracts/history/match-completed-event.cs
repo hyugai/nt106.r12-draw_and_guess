@@ -1,4 +1,4 @@
-namespace draw_and_guess.contracts.history;
+namespace contracts.history;
 
 public sealed record MatchPlayerResult(
     Guid UserId,

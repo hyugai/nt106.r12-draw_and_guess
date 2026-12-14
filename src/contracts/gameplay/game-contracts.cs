@@ -1,4 +1,4 @@
-namespace drawandguess.contracts.gameplay;
+namespace contracts.gameplay;
 
 public sealed record DrawingPoint(
     float X,
@@ -24,6 +24,30 @@ public sealed record GameOverResult(
     IReadOnlyList<PlayerScore> Scores
 );
 
+public enum CanvasActionKind { Draw, Undo, Clear }
+
+public enum CanvasTool { Pen, Line, Rectangle, Ellipse, Fill }
+
+public sealed record CanvasAction(
+    CanvasActionKind Kind,
+    CanvasTool? Tool = null,
+    IReadOnlyList<DrawingPoint>? Points = null,
+    string? Color = null,
+    float? Width = null);
+
+public static class CanvasLimits
+{
+    public const int MaximumPoints = 512;
+    public const int MaximumStrokes = 1024;
+}
+
+public sealed record CanvasActionApplied(
+    Guid RoomId, Guid MatchId, int RoundNumber, int Sequence, CanvasAction Action);
+
+public sealed record ScoreUpdatedNotification(Guid RoomId, IReadOnlyList<PlayerScore> Scores);
+
+public sealed record MatchCancelledNotification(Guid RoomId, Guid MatchId);
+
 public interface IGameService
 {
     Task StartGameAsync(
@@ -42,6 +66,14 @@ public interface IGameService
         Guid callerId,
         DrawingStroke stroke,
         CancellationToken ct = default);
+
+    Task SubmitCanvasActionAsync(Guid roomId, Guid callerId, Guid matchId, int roundNumber,
+        CanvasAction action, CancellationToken ct = default);
+
+    Task SubmitRoundGuessAsync(Guid roomId, Guid callerId, Guid matchId, int roundNumber,
+        string guess, CancellationToken ct = default);
+
+    Task LeaveRoomAsync(Guid roomId, Guid callerId, string connectionId);
 }
 
 public sealed record GameStartedNotification(
@@ -57,7 +89,8 @@ public sealed record RoundStartedNotification(
     int TotalRounds,
     Guid DrawerId,
     string DrawerUsername,
-    string HintMask
+    string HintMask,
+    DateTimeOffset? EndsAtUtc = null
 );
 
 public sealed record SecretWordAssignedNotification(
@@ -118,4 +151,7 @@ public interface IGameNotifier
     Task NotifyGameOverAsync(
         GameOverResult result,
         CancellationToken ct = default);
+
+    Task NotifyCanvasActionAsync(CanvasActionApplied notification);
+    Task NotifyMatchCancelledAsync(MatchCancelledNotification notification);
 }

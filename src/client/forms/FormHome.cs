@@ -1,243 +1,205 @@
-using System;
 using System.ComponentModel;
-using System.Drawing;
-using System.Linq;
-using System.Windows.Forms;
+using contracts.rooms;
+using Draw___Guess.Networking;
 using Draw___Guess.Room;
-using Draw___Guess.Services;
 
 namespace Draw___Guess.Home;
 
 public partial class FormHome : Form
 {
+    private readonly GameConnection? _connection;
+    private readonly ServerApi? _api;
+    private readonly Button _browse = new() { Text = "Danh sách phòng", Width = 145 };
+    private readonly Button _history = new() { Text = "Lịch sử trận đấu", Width = 145 };
+    private readonly System.Windows.Forms.Timer _sessionTimer = new() { Interval = 1000 };
+    private bool _busy;
+
     public FormHome()
     {
         InitializeComponent();
         Draw___Guess.Theme.FontLoader.ApplyFont(this);
-
-        txtRoomCode.TextChanged += TxtRoomCode_TextChanged;
-        txtRoomCode.KeyDown += TxtRoomCode_KeyDown;
-        btnCreateRoom.Click += BtnCreateRoom_Click;
-        btnJoin.Click += BtnJoin_Click;
-        btnLogout.Click += BtnLogout_Click;
     }
 
-    private bool IsDesign => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
-
-    [Browsable(false)]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public IRoomService RoomService { get; set; } = new MockRoomService();
-
-    [Category("DrawGuess"), DefaultValue("Nhóm 6")]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
-    public string CurrentUsername
+    internal FormHome(GameConnection connection, ServerApi api) : this()
     {
-        get => lblUsername.Text;
-        set => lblUsername.Text = string.IsNullOrWhiteSpace(value) ? "Nhóm 6" : value;
-    }
+        _connection = connection;
+        _api = api;
+        lblUsername.Text = connection.Session.Username;
 
-    [Category("DrawGuess"), DefaultValue(5)]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
-    public int CurrentAvatarIndex
-    {
-        get => avatarUser.AvatarIndex;
-        set => avatarUser.AvatarIndex = value;
-    }
+        txtRoomCode.MaxLength = 36;
+        txtRoomCode.PlaceholderText = "Nhập ID phòng…";
+        txtRoomCode.TextChanged += (_, _) => UpdateActions();
+        txtRoomCode.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter && btnJoin.Enabled)
+            {
+                e.SuppressKeyPress = true;
+                btnJoin.PerformClick();
+            }
+        };
+        btnCreateRoom.Click += CreateRoom;
+        btnJoin.Click += JoinRoom;
+        btnLogout.Click += (_, _) => Close();
+        _browse.Click += BrowseRooms;
+        _history.Click += ShowHistory;
 
-    [Browsable(false)]
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public Color? CurrentAvatarBgColor
-    {
-        get => avatarUser.AvatarBgColor;
-        set => avatarUser.AvatarBgColor = value;
+        var actions = new FlowLayoutPanel { Bounds = new Rectangle(170, 224, 380, 38) };
+        actions.Controls.AddRange([_browse, _history]);
+        pnlBody.Controls.Add(actions);
+        _sessionTimer.Tick += CheckSession;
     }
-
-    public event Action? LogoutRequested;
 
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        if (IsDesign) return;
-        RoomService.PlayersChanged += OnPlayersChanged;
-        SyncLocalAvatarFromRoom(RoomService.CurrentPlayers);
+        if (_connection is null)
+            return;
+
+        _connection.Notification += OnNotification;
+        _sessionTimer.Start();
+        UpdateActions();
         CenterBodyPanel();
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        if (!IsDesign)
-        {
-            RoomService.PlayersChanged -= OnPlayersChanged;
-        }
+        if (_connection is not null)
+            _connection.Notification -= OnNotification;
+        _sessionTimer.Dispose();
         base.OnFormClosed(e);
     }
 
-    private void OnPlayersChanged(System.Collections.Generic.IReadOnlyList<PlayerInfo> players)
+    private void CheckSession(object? sender, EventArgs e)
     {
-        if (InvokeRequired)
-        {
-            BeginInvoke(() => OnPlayersChanged(players));
-            return;
-        }
-        SyncLocalAvatarFromRoom(players);
+        if (_connection?.IsExpired == true)
+            Close();
     }
 
-    private void SyncLocalAvatarFromRoom(System.Collections.Generic.IReadOnlyList<PlayerInfo> players)
+    private void UpdateActions()
     {
-        var self = players.FirstOrDefault(p => p.IsSelf);
-        if (self == null) return;
-        CurrentAvatarIndex = self.AvatarIndex;
-        CurrentAvatarBgColor = self.AvatarBgColor;
+        var online = _connection?.IsConnected == true;
+        statusOnline.IsOnline = online;
+        statusOnline.StatusText = online ? "ONLINE" : "OFFLINE";
+        btnCreateRoom.Enabled = _browse.Enabled = online && !_busy;
+        btnJoin.Enabled = online && !_busy && Guid.TryParse(txtRoomCode.ActualText.Trim(), out _);
+    }
+
+    private void OnNotification(object notification)
+    {
+        if (notification is not ConnectionStatus status)
+            return;
+
+        lblStatusError.Text = status switch
+        {
+            ConnectionStatus.Reconnecting => "Đang kết nối lại…",
+            ConnectionStatus.Disconnected => "Mất kết nối. Hãy đăng nhập lại.",
+            _ => string.Empty
+        };
+        CheckSession(this, EventArgs.Empty);
+        if (!IsDisposed)
+            UpdateActions();
     }
 
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        if (pnlBody != null && pnlTop != null)
-        {
+        if (pnlBody is not null && pnlTop is not null)
             CenterBodyPanel();
-        }
     }
 
     private void CenterBodyPanel()
     {
-        int w = ClientSize.Width;
-        int h = ClientSize.Height;
-        int headerH = lblTitle.Height + 6 + avatarRow.Height;
-        int gap = Math.Clamp((h - headerH - pnlBody.Height) / 10, 16, 36);
-        int totalH = headerH + gap + pnlBody.Height;
-        int headerOffset = Math.Clamp(h / 16, 16, 44);
-        int topY = Math.Max(42, (h - totalH) / 2 - headerOffset);
-
-        lblTitle.Location = new Point((w - lblTitle.Width) / 2, topY);
-        avatarRow.Location = new Point((w - avatarRow.Width) / 2, lblTitle.Bottom + 6);
-        pnlTop.Height = avatarRow.Bottom + 8;
-
-        int x = Math.Max(16, (w - pnlBody.Width) / 2);
-        int y = Math.Max(avatarRow.Bottom + 16, avatarRow.Bottom + gap + headerOffset / 2);
-        pnlBody.Location = new Point(x, y);
+        var avatar = pnlTop.PointToScreen(avatarRow.Location);
+        int avatarBottom = PointToClient(avatar).Y + avatarRow.Height;
+        pnlBody.Location = new Point(
+            Math.Max(0, (ClientSize.Width - pnlBody.Width) / 2),
+            Math.Max(avatarBottom + 16, pnlTop.Bottom + (ClientSize.Height - pnlTop.Bottom - pnlBody.Height) / 2));
     }
 
-    private void TxtRoomCode_TextChanged(object? sender, EventArgs e)
+    private async void CreateRoom(object? sender, EventArgs e)
     {
-        lblStatusError.Text = string.Empty;
-        btnJoin.Enabled = txtRoomCode.ActualText.Trim().Length == 6;
-    }
-
-    private void TxtRoomCode_KeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.KeyCode == Keys.Enter && btnJoin.Enabled)
-        {
-            e.SuppressKeyPress = true;
-            btnJoin.PerformClick();
-        }
-    }
-
-    private async void BtnCreateRoom_Click(object? sender, EventArgs e)
-    {
-        if (IsDesign) return;
-        btnCreateRoom.Enabled = false;
-        lblStatusError.Text = string.Empty;
-        try
-        {
-            if (RoomService is MockRoomService mock)
-            {
-                mock.SetLocalPlayer(CurrentUsername, CurrentAvatarIndex, isHost: true);
-            }
-            string code = await RoomService.CreateRoomAsync(new RoomSettings());
-            OpenRoom(code, isHost: true);
-        }
-        finally
-        {
-            btnCreateRoom.Enabled = true;
-        }
-    }
-
-    private async void BtnJoin_Click(object? sender, EventArgs e)
-    {
-        if (IsDesign) return;
-        string code = txtRoomCode.ActualText.Trim().ToLowerInvariant();
-        if (code.Length != 6)
-        {
-            lblStatusError.Text = "Mã phòng phải gồm đúng 6 ký tự.";
+        if (_connection?.IsConnected != true || _busy)
             return;
+
+        using var settings = new CreateRoomDialog(_connection.Session.Username);
+        if (settings.ShowDialog(this) == DialogResult.OK && settings.Request is { } request)
+            await OpenRoomAsync(() => _connection.CreateRoomAsync(request));
+    }
+
+    private async void JoinRoom(object? sender, EventArgs e)
+    {
+        if (_connection is not null && Guid.TryParse(txtRoomCode.ActualText.Trim(), out var id))
+            await OpenRoomAsync(() => _connection.JoinRoomAsync(id));
+    }
+
+    private async void BrowseRooms(object? sender, EventArgs e)
+    {
+        if (_connection?.IsConnected != true || _busy)
+            return;
+
+        using var browser = new RoomBrowser(_connection);
+        if (browser.ShowDialog(this) == DialogResult.OK && browser.SelectedRoomId is { } id)
+            await OpenRoomAsync(() => _connection.JoinRoomAsync(id));
+    }
+
+    private void ShowHistory(object? sender, EventArgs e)
+    {
+        if (_api is null || _connection is null)
+            return;
+
+        using var history = new MatchHistoryDialog(_api, _connection.Session);
+        history.ShowDialog(this);
+        if (history.SessionExpired)
+            Close();
+    }
+
+    private async Task OpenRoomAsync(Func<Task<RoomSnapshot>> join)
+    {
+        if (_connection?.IsConnected != true || _busy)
+            return;
+
+        _busy = true;
+        lblStatusError.Text = string.Empty;
+        UpdateActions();
+        RoomSnapshot? room = null;
+        var pendingNotifications = new List<object>();
+        void CaptureRoomNotification(object message)
+        {
+            if (message is not (RoomSnapshot[] or ConnectionStatus))
+                pendingNotifications.Add(message);
         }
 
-        btnJoin.Enabled = false;
-        lblStatusError.Text = string.Empty;
+        _connection.Notification += CaptureRoomNotification;
         try
         {
-            bool ok = await RoomService.JoinRoomAsync(code);
-            if (!ok)
+            room = await join();
+            _connection.Notification -= CaptureRoomNotification;
+            if (!IsDisposed && _connection.IsConnected)
             {
-                lblStatusError.Text = "Không tìm thấy phòng hoặc mã phòng không hợp lệ.";
-                return;
+                using var form = new FormRoom(_connection, room, pendingNotifications);
+                form.ShowDialog(this);
             }
-            if (RoomService is MockRoomService mock && !mock.CurrentPlayers.Any(p => p.IsSelf))
-            {
-                string safeName = string.IsNullOrWhiteSpace(CurrentUsername) ? "Người chơi" : CurrentUsername.Trim();
-                mock.JoinPlayer(safeName, isHost: false, isSelf: true);
-            }
-            OpenRoom(code, isHost: false);
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed)
+                lblStatusError.Text = ServerRequestException.Describe(exception);
         }
         finally
         {
-            btnJoin.Enabled = txtRoomCode.ActualText.Trim().Length == 6;
-        }
-    }
-
-    private void OpenRoom(string roomCode, bool isHost)
-    {
-        var self = RoomService.CurrentPlayers.FirstOrDefault(p => p.IsSelf);
-        if (self != null)
-        {
-            CurrentAvatarIndex = self.AvatarIndex;
-            CurrentAvatarBgColor = self.AvatarBgColor;
-        }
-        using var room = new FormRoom
-        {
-            RoomService = RoomService,
-            RoomCode = roomCode,
-            Username = CurrentUsername,
-            AvatarIndex = self?.AvatarIndex ?? CurrentAvatarIndex,
-            AvatarBgColor = self?.AvatarBgColor ?? CurrentAvatarBgColor,
-            IsHost = isHost,
-            IsRoomCreated = isHost
-        };
-        Hide();
-        room.ShowDialog(this);
-        if (!IsDisposed)
-        {
-            Show();
-        }
-    }
-
-    private bool _isLoggingOut;
-
-    private void BtnLogout_Click(object? sender, EventArgs e)
-    {
-        if (IsDesign) return;
-        _isLoggingOut = true;
-        LogoutRequested?.Invoke();
-        Close();
-    }
-
-    protected override void OnFormClosing(FormClosingEventArgs e)
-    {
-        if (!IsDesign && !_isLoggingOut && e.CloseReason == CloseReason.UserClosing)
-        {
-            var res = MessageBox.Show(
-                "Bạn có chắc chắn muốn thoát ứng dụng?",
-                "Xác nhận thoát",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
-            if (res != DialogResult.Yes)
+            _connection.Notification -= CaptureRoomNotification;
+            if (room is not null && _connection.IsConnected)
             {
-                e.Cancel = true;
-                return;
+                try { await _connection.LeaveRoomAsync(room.RoomId); }
+                catch (Exception exception)
+                {
+                    if (!IsDisposed)
+                        lblStatusError.Text = ServerRequestException.Describe(exception);
+                }
             }
-            Application.Exit();
+            _busy = false;
+            if (!IsDisposed)
+                UpdateActions();
         }
-        base.OnFormClosing(e);
     }
 }

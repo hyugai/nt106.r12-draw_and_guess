@@ -10,8 +10,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\contracts\contracts.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.*" />
+    <InternalsVisibleTo Include="client.tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="GiaoDien\**" />
     <EmbeddedResource Remove="GiaoDien\**" />
+    <Compile Remove="usercontrols/Auth/UcForgotEmail*.cs;usercontrols/Auth/UcOtpReset*.cs" />
+    <EmbeddedResource Remove="usercontrols/Auth/UcForgotEmail.resx;usercontrols/Auth/UcOtpReset.resx" />
     <Compile Remove="controls\Legacy\**" />
     <EmbeddedResource Remove="controls\Legacy\**" />
   </ItemGroup>

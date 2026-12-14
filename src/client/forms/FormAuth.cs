@@ -3,9 +3,11 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 using Draw___Guess.Home;
+using contracts.auth;
 using Draw___Guess.Networking;
 using Draw___Guess.Services;
 using Draw___Guess.Session;
+using IAuthService = Draw___Guess.Services.IAuthService;
 
 namespace Draw___Guess.Auth;
 
@@ -20,6 +22,11 @@ public partial class FormAuth : Form
 
     protected bool IsDesign => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
 
+    // Đăng nhập / đăng ký / lịch sử trận đi qua ServerApi (luồng multiplayer).
+    private ServerApi? _api;
+    internal ServerApi Api => _api ??= new ServerApi();
+
+    // Chỉ còn dùng cho quên mật khẩu (OTP).
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public IAuthService AuthService { get; set; } = CreateDefaultAuthService();
@@ -46,14 +53,28 @@ public partial class FormAuth : Form
         Navigate(new UcLogin());
     }
 
-    protected override void OnShown(EventArgs e)
+    protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
         if (IsDesign) return;
 
         // "Ghi nhớ đăng nhập": token còn hạn thì vào thẳng màn hình chính.
-        if (Sessions.TryRestore() is { } saved)
-            CompleteAuthentication(saved, remember: true);
+        if (Sessions.TryRestore() is not { } saved)
+            return;
+
+        try
+        {
+            await CompleteAuthenticationAsync(
+                new AuthResult(saved.UserId, saved.Username, saved.AccessToken, saved.ExpiresAt),
+                remember: true);
+        }
+        catch (Exception exception)
+        {
+            // Server không kết nối được hoặc token bị từ chối: bỏ phiên đã lưu, ở lại màn đăng nhập.
+            Sessions.SignOut();
+            if (!IsDisposed && pnlHost.Controls.Count > 0 && pnlHost.Controls[0] is UcLogin login)
+                login.ShowError(ServerRequestException.Describe(exception));
+        }
     }
 
     public void Navigate(UserControl uc)
@@ -72,39 +93,45 @@ public partial class FormAuth : Form
         {
             UcLogin login => login.DefaultButton,
             UcRegister register => register.DefaultButton,
-            UcForgotEmail forgot => forgot.DefaultButton,
-            UcOtpReset otp => otp.DefaultButton,
             _ => null
         };
     }
 
-    internal void CompleteAuthentication(AuthSession session, bool remember)
+    internal async Task CompleteAuthenticationAsync(AuthResult session, bool remember)
     {
-        Sessions.SignIn(session, remember);
+        await using var connection = new GameConnection(Api.BaseAddress, session,
+            SynchronizationContext.Current ?? throw new InvalidOperationException("No WinForms UI context."));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        await connection.ConnectAsync(timeout.Token);
+        if (IsDisposed || Disposing)
+            return;
+
+        // Chỉ lưu phiên sau khi kết nối server thành công.
+        Sessions.SignIn(new AuthSession(session.UserId, session.Username, session.AccessToken, session.ExpiresAt), remember);
         AuthenticatedUser?.Invoke(session.Username);
 
-        var home = new FormHome
-        {
-            CurrentUsername = session.Username
-        };
-
-        bool loggingOut = false;
-        home.LogoutRequested += () =>
-        {
-            loggingOut = true;
-            Sessions.SignOut();
-            home.Close();
-            Show();
-            Navigate(new UcLogin());
-        };
-        home.FormClosed += (_, _) =>
-        {
-            if (!loggingOut)
-                Close();
-        };
-
+        using var home = new FormHome(connection, Api);
         Hide();
-        home.Show();
+        try
+        {
+            home.ShowDialog();
+        }
+        finally
+        {
+            // Rời màn hình chính (đăng xuất hoặc đóng) thì quay về đăng nhập và xoá phiên đã nhớ.
+            Sessions.SignOut();
+            if (!IsDisposed && !Disposing)
+            {
+                Navigate(new UcLogin());
+                Show();
+            }
+        }
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _api?.Dispose();
+        base.OnFormClosed(e);
     }
 
     private void CenterHostedControl()

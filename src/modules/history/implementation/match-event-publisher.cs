@@ -1,7 +1,7 @@
 using System.Threading.Channels;
-using draw_and_guess.contracts.history;
+using contracts.history;
 
-namespace draw_and_guess.history.implementation;
+namespace history.implementation;
 
 internal sealed class MatchEventPublisher(
     Channel<MatchCompletedEvent> channel
@@ -11,6 +11,11 @@ internal sealed class MatchEventPublisher(
         MatchCompletedEvent match,
         CancellationToken ct = default)
     {
-        return channel.Writer.WriteAsync(match, ct);
+        var snapshot = match with
+        {
+            Players = Array.AsReadOnly(match.Players.ToArray())
+        };
+
+        return channel.Writer.WriteAsync(snapshot, ct);
     }
 }

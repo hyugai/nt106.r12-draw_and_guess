@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Windows.Forms;
 using Draw___Guess.Controls;
+using Draw___Guess.Networking;
 
 namespace Draw___Guess.Auth;
 
@@ -10,6 +11,7 @@ public partial class UcLogin : UserControl
     public UcLogin()
     {
         InitializeComponent();
+        lnkForgot.Visible = false;
         Draw___Guess.Theme.FontLoader.ApplyFont(this);
         txtUsername.KeyDown += Input_KeyDown;
         txtPassword.KeyDown += Input_KeyDown;
@@ -64,19 +66,14 @@ public partial class UcLogin : UserControl
         btnLogin.Enabled = false;
         try
         {
-            var result = await host.AuthService.LoginAsync(user, pass);
-            if (IsDisposed) return;
-
-            if (result.Succeeded && result.Session != null)
-            {
-                host.CompleteAuthentication(result.Session, chkRemember.Checked);
-            }
-            else
-            {
-                string message = result.ErrorMessage ?? "Tài khoản hoặc mật khẩu không đúng!";
-                lblError.Text = message;
-                errorProvider.SetError(txtPassword, message);
-            }
+            var session = await host.Api.LoginAsync(user, pass);
+            if (!IsDisposed && !host.IsDisposed)
+                await host.CompleteAuthenticationAsync(session, chkRemember.Checked);
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed)
+                ShowError(ServerRequestException.Describe(exception));
         }
         finally
         {
@@ -85,11 +82,7 @@ public partial class UcLogin : UserControl
         }
     }
 
-    private void lnkForgot_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
-    {
-        if (IsDesign) return;
-        HostForm?.Navigate(new UcForgotEmail());
-    }
+    internal void ShowError(string message) => lblError.Text = message;
 
     private void lnkRegister_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
     {

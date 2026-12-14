@@ -1,56 +1,80 @@
-using Microsoft.Data.SqlClient;
-using draw_and_guess.server.hubs;
-using draw_and_guess.auth;
-using draw_and_guess.rooms;
-using draw_and_guess.gameplay;
-using draw_and_guess.history;
-
-using draw_and_guess.contracts.history;
+using Npgsql;
+using server.endpoints;
+using server.hubs;
+using server.notifications;
+using contracts.gameplay;
+using auth;
+using rooms;
+using gameplay;
+using history;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // transport
 builder.Services.AddSignalR();
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton<IGameNotifier, SignalRGameNotifier>();
 
 // modules
 builder.Services.AddAuthModule();
 builder.Services.AddRoomsModule();
 builder.Services.AddGameplayModule();
-builder.Services.AddHistoryModule();
+builder.Services.AddHistoryModule(builder.Configuration);
 
 var app = builder.Build();
 
-// application health
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapHistoryEndpoints();
+
+// application health check
 app.MapGet("/health", () => Results.Ok(new
 {
     Status = "Healthy",
     Timestamp = DateTimeOffset.UtcNow
 }));
 
-// database health
+// database health check
 if (app.Environment.IsDevelopment())
 {
-    app.MapGet("/health/db", async (IConfiguration config) =>
+    app.MapGet("/health/db", async (
+        IConfiguration config,
+        CancellationToken ct) =>
     {
-        var connectionString = config
-            .GetConnectionString("Default");
+        var connectionString =
+            config.GetConnectionString("Default");
 
-        var builder = new SqlConnectionStringBuilder(
-            connectionString)
+        if (string.IsNullOrWhiteSpace(connectionString))
         {
-            InitialCatalog = "master"
-        };
+            return Results.Problem(
+                "Connection string is missing.");
+        }
+
+        var settings = new NpgsqlConnectionStringBuilder(
+            connectionString);
+
+        // Debug configuration without exposing credentials
+        Console.WriteLine($"Host: {settings.Host}");
+        Console.WriteLine($"Database: {settings.Database}");
+        Console.WriteLine($"Username: {settings.Username}");
+        Console.WriteLine(
+            $"Password provided: {!string.IsNullOrEmpty(settings.Password)}");
+
+        if (string.IsNullOrEmpty(settings.Password))
+        {
+            return Results.Problem(
+                "Database password is missing.");
+        }
 
         await using var connection =
-            new SqlConnection(builder.ConnectionString);
+            new NpgsqlConnection(connectionString);
 
-        await connection.OpenAsync();
+        await connection.OpenAsync(ct);
 
         await using var command =
-            new SqlCommand("SELECT 1", connection);
+            new NpgsqlCommand("SELECT 1", connection);
 
-        var result = await command.ExecuteScalarAsync();
+        var result = await command.ExecuteScalarAsync(ct);
 
         return Results.Ok(new
         {
@@ -60,32 +84,13 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-// test event communication
-if (app.Environment.IsDevelopment())
-{
-    app.MapPost("/debug/match",
-        async (IMatchEventPublisher publisher) =>
-        {
-            var match = new MatchCompletedEvent(
-                Guid.NewGuid(),
-                Guid.NewGuid(),
-                DateTimeOffset.UtcNow,
-                new[]
-                {
-                    new MatchPlayerResult(
-                        Guid.NewGuid(),
-                        "player01",
-                        100)
-                });
+// auth: POST /api/auth/register, POST /api/auth/login
+app.MapAuthEndpoints();
 
-            await publisher.PublishAsync(match);
+// game hub
+app.MapHub<GameHub>("/hubs/game", options => options.CloseOnAuthenticationExpiration = true);
 
-            return Results.Accepted();
-        });
-}
-
-app.MapHub<GameHub>("/hubs/game");
-
+//
 app.Run();
 
 public partial class Program { }

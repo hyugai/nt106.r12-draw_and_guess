@@ -1,8 +1,8 @@
-using draw_and_guess.contracts.history;
-using draw_and_guess.contracts.rooms;
-using drawandguess.contracts.gameplay;
+using contracts.history;
+using contracts.rooms;
+using contracts.gameplay;
 
-namespace draw_and_guess.gameplay.implementation;
+namespace gameplay.implementation;
 
 internal sealed class RoundEngine
 {
@@ -24,35 +24,67 @@ internal sealed class RoundEngine
 
 internal sealed class RoomMatchState
 {
-    public object SyncRoot { get; } = new();
     public Guid MatchId { get; } = Guid.NewGuid();
     public Guid RoomId { get; }
     public IReadOnlyList<RoomPlayer> Players { get; }
     public Dictionary<Guid, int> Scores { get; }
-    public int TotalRounds => Players.Count;
+    public int TotalRounds { get; }
+    public DateTimeOffset EndsAtUtc { get; set; }
     public int RoundNumber { get; private set; }
     public Guid CurrentDrawerId { get; private set; }
     public string CurrentDrawerUsername { get; private set; } = string.Empty;
     public string SecretWord { get; private set; } = string.Empty;
     public string HintMask { get; private set; } = string.Empty;
     public HashSet<Guid> GuessedPlayerIds { get; } = [];
+    private readonly HashSet<Guid> _activePlayers;
+    public int ActivePlayerCount => _activePlayers.Count;
+    public bool AllGuessersFinished => _activePlayers.All(id => id == CurrentDrawerId || GuessedPlayerIds.Contains(id));
+    public int CanvasSequence { get; private set; }
+    private readonly List<CanvasAction> _canvas = [];
+    private int _drawerIndex = -1;
     public bool IsCompleted { get; private set; }
 
-    public RoomMatchState(Guid roomId, IReadOnlyList<RoomPlayer> players)
+    public RoomMatchState(Guid roomId, IReadOnlyList<RoomPlayer> players, int? roundCount = null)
     {
         RoomId = roomId;
         Players = players;
+        TotalRounds = roundCount ?? players.Count;
         Scores = players.ToDictionary(p => p.UserId, _ => 0);
+        _activePlayers = Scores.Keys.ToHashSet();
         AdvanceToRound(1);
     }
 
-    public bool IsParticipant(Guid userId) => Scores.ContainsKey(userId);
+    public bool IsParticipant(Guid userId) => _activePlayers.Contains(userId);
+
+    public bool RemoveParticipant(Guid userId) => _activePlayers.Remove(userId);
+
+    public CanvasActionApplied? ApplyCanvasAction(CanvasAction action)
+    {
+        switch (action.Kind)
+        {
+            case CanvasActionKind.Draw when _canvas.Count >= CanvasLimits.MaximumStrokes:
+                throw new InvalidOperationException("The canvas is full. Undo or clear before drawing again.");
+            case CanvasActionKind.Draw:
+                _canvas.Add(action);
+                break;
+            case CanvasActionKind.Undo when _canvas.Count > 0:
+                _canvas.RemoveAt(_canvas.Count - 1);
+                break;
+            case CanvasActionKind.Clear when _canvas.Count > 0:
+                _canvas.Clear();
+                break;
+            default:
+                return null;
+        }
+
+        return new CanvasActionApplied(RoomId, MatchId, RoundNumber, ++CanvasSequence, action);
+    }
 
     public IReadOnlyList<PlayerScore> SnapshotScores()
         => Players.Select(p => new PlayerScore(p.UserId, p.Username, Scores[p.UserId])).ToArray();
 
     public RoundStartedNotification CreateRoundStartedNotification()
-        => new(RoomId, RoundNumber, TotalRounds, CurrentDrawerId, CurrentDrawerUsername, HintMask);
+        => new(RoomId, RoundNumber, TotalRounds, CurrentDrawerId, CurrentDrawerUsername, HintMask, EndsAtUtc);
 
     public SecretWordAssignedNotification CreateSecretWordNotification()
         => new(RoomId, RoundNumber, SecretWord);
@@ -96,11 +128,18 @@ internal sealed class RoomMatchState
     private void AdvanceToRound(int nextRoundNumber)
     {
         RoundNumber = nextRoundNumber;
-        var drawer = Players[(nextRoundNumber - 1) % Players.Count];
+        do
+        {
+            _drawerIndex = (_drawerIndex + 1) % Players.Count;
+        } while (!_activePlayers.Contains(Players[_drawerIndex].UserId));
+
+        var drawer = Players[_drawerIndex];
         CurrentDrawerId = drawer.UserId;
         CurrentDrawerUsername = drawer.Username;
         SecretWord = RoundEngine.PickWord(nextRoundNumber);
         HintMask = RoundEngine.BuildHintMask(SecretWord);
         GuessedPlayerIds.Clear();
+        CanvasSequence = 0;
+        _canvas.Clear();
     }
 }

@@ -1,8 +1,8 @@
-using draw_and_guess.contracts;
-using draw_and_guess.contracts.history;
-using draw_and_guess.contracts.rooms;
-using draw_and_guess.gameplay;
-using drawandguess.contracts.gameplay;
+using contracts;
+using contracts.history;
+using contracts.rooms;
+using gameplay;
+using contracts.gameplay;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace gameplay.tests;
@@ -16,6 +16,10 @@ public sealed class GameplayServiceTests
 
     private static (IGameService Service, FakeRoomService Rooms, FakeGameNotifier Notifier, FakeMatchEventPublisher Publisher)
         CreateSut(params RoomPlayer[] players)
+        => CreateSut(null, players);
+
+    private static (IGameService Service, FakeRoomService Rooms, FakeGameNotifier Notifier, FakeMatchEventPublisher Publisher)
+        CreateSut(int? roundCount, params RoomPlayer[] players)
     {
         var rooms = new FakeRoomService(new RoomSnapshot(
             RoomId,
@@ -23,7 +27,8 @@ public sealed class GameplayServiceTests
             Host.UserId,
             8,
             players,
-            IsPlaying: false));
+            IsPlaying: false,
+            RoundCount: roundCount));
         var notifier = new FakeGameNotifier();
         var publisher = new FakeMatchEventPublisher();
 
@@ -41,10 +46,11 @@ public sealed class GameplayServiceTests
     [Fact]
     public async Task StartGameAsync_RejectsFewerThanThreePlayers()
     {
-        var (sut, _, _, _) = CreateSut(Host, Player2);
+        var (sut, rooms, _, _) = CreateSut(Host, Player2);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => sut.StartGameAsync(RoomId, Host.UserId));
+        Assert.False(rooms.GetRoom(RoomId)!.IsPlaying);
     }
 
     [Fact]
@@ -148,8 +154,9 @@ public sealed class GameplayServiceTests
     [Fact]
     public async Task FullMatch_RotatesDrawersAndPublishesExactlyOneMatchCompletedEvent()
     {
-        var (sut, _, notifier, publisher) = CreateSut(Host, Player2, Player3);
+        var (sut, rooms, notifier, publisher) = CreateSut(Host, Player2, Player3);
         await sut.StartGameAsync(RoomId, Host.UserId);
+        Assert.True(rooms.GetRoom(RoomId)!.IsPlaying);
 
         var expectedDrawers = new[] { Host.UserId, Player2.UserId, Player3.UserId };
         for (int roundIdx = 0; roundIdx < expectedDrawers.Length; roundIdx++)
@@ -174,6 +181,9 @@ public sealed class GameplayServiceTests
         Assert.Equal(RoomId, completed.RoomId);
         Assert.Equal(3, completed.Players.Count);
         Assert.All(completed.Players, p => Assert.True(p.FinalScore > 0));
+        Assert.False(rooms.GetRoom(RoomId)!.IsPlaying);
+        await sut.StartGameAsync(RoomId, Host.UserId);
+        Assert.Equal(2, notifier.GameStarted.Count);
     }
 
     [Fact]
@@ -182,23 +192,165 @@ public sealed class GameplayServiceTests
         var (sut, _, notifier, _) = CreateSut(Host, Player2, Player3);
         await sut.StartGameAsync(RoomId, Host.UserId);
 
-        var internalService = Assert.IsAssignableFrom<draw_and_guess.gameplay.implementation.GameService>(sut);
-        await internalService.HandleRoundTimeoutAsync(RoomId, roundNumber: 99);
+        var internalService = Assert.IsAssignableFrom<gameplay.implementation.GameService>(sut);
+        await internalService.HandleRoundTimeoutAsync(RoomId, notifier.GameStarted.Single().MatchId, roundNumber: 99);
         Assert.Single(notifier.RoundStarted);
 
-        await internalService.HandleRoundTimeoutAsync(RoomId, roundNumber: 1);
+        await internalService.HandleRoundTimeoutAsync(RoomId, notifier.GameStarted.Single().MatchId, roundNumber: 1);
         Assert.Single(notifier.RoundEnded);
         Assert.Equal(2, notifier.RoundStarted.Count);
         Assert.Equal(Player2.UserId, notifier.RoundStarted[1].DrawerId);
     }
 
-    private sealed class FakeRoomService(RoomSnapshot room) : IRoomService
+    [Fact]
+    public async Task SingleRoundMatch_AppliesCanvasActionsAndPublishesOnceAfterFourCorrectGuesses()
     {
+        var player4 = new RoomPlayer(Guid.NewGuid(), "dave");
+        var player5 = new RoomPlayer(Guid.NewGuid(), "eve");
+        var (sut, rooms, notifier, publisher) = CreateSut(1, Host, Player2, Player3, player4, player5);
+        await sut.StartGameAsync(RoomId, Host.UserId);
+        var match = Assert.Single(notifier.GameStarted);
+        Assert.Equal(1, match.TotalRounds);
+
+        var pen = new CanvasAction(CanvasActionKind.Draw, CanvasTool.Pen, [new(0.1f, 0.2f)], "#112233", 4);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => sut.SubmitCanvasActionAsync(RoomId, Player2.UserId, match.MatchId, 1, pen));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => sut.SubmitCanvasActionAsync(RoomId, Host.UserId, match.MatchId, 2, pen));
+
+        var actions = new CanvasAction[]
+        {
+            pen,
+            pen with { Tool = CanvasTool.Line, Points = [new(0.1f, 0.2f), new(0.4f, 0.5f)] },
+            pen with { Tool = CanvasTool.Rectangle, Points = [new(0.2f, 0.2f), new(0.6f, 0.6f)] },
+            pen with { Tool = CanvasTool.Ellipse, Points = [new(0.2f, 0.2f), new(0.6f, 0.6f)] },
+            pen with { Tool = CanvasTool.Fill },
+            new(CanvasActionKind.Undo),
+            new(CanvasActionKind.Clear)
+        };
+        foreach (var action in actions)
+            await sut.SubmitCanvasActionAsync(RoomId, Host.UserId, match.MatchId, 1, action);
+
+        Assert.Equal(Enumerable.Range(1, actions.Length), notifier.CanvasEvents.Select(e => e.Sequence));
+        Assert.Equal(actions.Select(action => action.Kind), notifier.CanvasEvents.Select(e => e.Action.Kind));
+        Assert.Equal(actions.Select(action => action.Tool), notifier.CanvasEvents.Select(e => e.Action.Tool));
+
+        var secret = Assert.Single(notifier.SecretWords).Payload.SecretWord;
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => sut.SubmitRoundGuessAsync(RoomId, Player2.UserId, match.MatchId, 2, secret));
+        foreach (var player in new[] { Player2, Player3, player4, player5 })
+            await sut.SubmitRoundGuessAsync(RoomId, player.UserId, match.MatchId, 1, secret);
+
+        Assert.Single(notifier.RoundStarted);
+        Assert.Single(notifier.GameOver);
+        Assert.Equal(match.MatchId, Assert.Single(publisher.Events).MatchId);
+        Assert.False(rooms.GetRoom(RoomId)!.IsPlaying);
+    }
+
+    [Fact]
+    public async Task LeavingTwoPlayers_CancelsAndNeverPublishesACompletedMatch()
+    {
+        var (sut, rooms, notifier, publisher) = CreateSut(Host, Player2, Player3);
+        await sut.StartGameAsync(RoomId, Host.UserId);
+        var match = Assert.Single(notifier.GameStarted);
+
+        await sut.LeaveRoomAsync(RoomId, Player3.UserId, "previous-connection");
+        Assert.Empty(notifier.CancelledMatches);
+        Assert.Equal(3, rooms.GetRoom(RoomId)!.Players.Count);
+
+        await sut.LeaveRoomAsync(RoomId, Player3.UserId, Player3.UserId.ToString());
+        await Assert.IsType<gameplay.implementation.GameService>(sut)
+            .HandleRoundTimeoutAsync(RoomId, match.MatchId, 1);
+
+        Assert.Equal(match.MatchId, Assert.Single(notifier.CancelledMatches).MatchId);
+        Assert.Empty(notifier.GameOver);
+        Assert.Empty(publisher.Events);
+        var room = rooms.GetRoom(RoomId)!;
+        Assert.False(room.IsPlaying);
+        Assert.Equal(2, room.Players.Count);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.StartGameAsync(RoomId, Host.UserId));
+    }
+
+    [Fact]
+    public async Task DrawerLeavesWithThreePlayers_ClosesRoundAndRotatesToRemainingDrawer()
+    {
+        var player4 = new RoomPlayer(Guid.NewGuid(), "dave");
+        var (sut, rooms, notifier, publisher) = CreateSut(2, Host, Player2, Player3, player4);
+        await sut.StartGameAsync(RoomId, Host.UserId);
+
+        await sut.LeaveRoomAsync(RoomId, Host.UserId, Host.UserId.ToString());
+
+        Assert.Empty(notifier.CancelledMatches);
+        Assert.Single(notifier.RoundEnded);
+        Assert.Equal(Player2.UserId, notifier.RoundStarted.Last().DrawerId);
+        Assert.Equal(2, notifier.RoundStarted.Last().RoundNumber);
+        Assert.True(rooms.GetRoom(RoomId)!.IsPlaying);
+        Assert.Empty(publisher.Events);
+    }
+
+    [Fact]
+    public async Task FinalGuessRacingDeparture_ProducesExactlyOneOutcome()
+    {
+        var (sut, _, notifier, publisher) = CreateSut(1, Host, Player2, Player3);
+        await sut.StartGameAsync(RoomId, Host.UserId);
+        var match = Assert.Single(notifier.GameStarted);
+        var secret = Assert.Single(notifier.SecretWords).Payload.SecretWord;
+        await sut.SubmitRoundGuessAsync(RoomId, Player2.UserId, match.MatchId, 1, secret);
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var guess = Task.Run(async () =>
+        {
+            await start.Task;
+            try { await sut.SubmitRoundGuessAsync(RoomId, Player3.UserId, match.MatchId, 1, secret); }
+            catch (InvalidOperationException) { } // Leaving removes the match if it wins the race.
+        });
+        var departure = Task.Run(async () =>
+        {
+            await start.Task;
+            await sut.LeaveRoomAsync(RoomId, Player3.UserId, Player3.UserId.ToString());
+        });
+        start.SetResult();
+        await Task.WhenAll(guess, departure);
+
+        Assert.Equal(1, notifier.GameOver.Count + notifier.CancelledMatches.Count);
+        Assert.Equal(notifier.GameOver.Count, publisher.Events.Count);
+    }
+
+    private sealed class FakeRoomService(RoomSnapshot snapshot) : IRoomService
+    {
+        private RoomSnapshot room = snapshot;
+
+        public RoomSnapshot SetPlayingState(Guid roomId, Guid userId, bool isPlaying, int minimumPlayers = 0)
+        {
+            if (room.HostId != userId)
+                throw new UnauthorizedAccessException();
+            if (isPlaying && room.Players.Count < minimumPlayers)
+                throw new InvalidOperationException();
+
+            return room = room with { IsPlaying = isPlaying };
+        }
+
+        public void EndMatch(Guid roomId) => room = room with { IsPlaying = false };
+        public RoomSnapshot? HandleDisconnect(string connectionId) => null;
+        public string? GetConnectionId(Guid roomId, Guid userId)
+            => room.RoomId == roomId && room.Players.Any(player => player.UserId == userId) ? userId.ToString() : null;
+        public Guid? GetRoomIdForConnection(string connectionId) => null;
+
         public RoomSnapshot CreateRoom(CreateRoomRequest request, PlayerIdentity player, string connectionId) => room;
         public RoomSnapshot JoinRoom(Guid roomId, PlayerIdentity player, string connectionId) => room;
         public RoomSnapshot? GetRoom(Guid roomId) => roomId == room.RoomId ? room : null;
         public IReadOnlyList<RoomSnapshot> GetRooms() => [room];
-        public void LeaveRoom(Guid roomId, Guid userId, string connectionId) { }
+        public void LeaveRoom(Guid roomId, Guid userId, string connectionId)
+            => TryLeaveRoom(roomId, userId, connectionId);
+
+        public bool TryLeaveRoom(Guid roomId, Guid userId, string connectionId)
+        {
+            if (GetConnectionId(roomId, userId) != connectionId)
+                return false;
+
+            room = room with { Players = room.Players.Where(player => player.UserId != userId).ToArray() };
+            return true;
+        }
     }
 
     private sealed class FakeGameNotifier : IGameNotifier
@@ -211,6 +363,21 @@ public sealed class GameplayServiceTests
         public List<(Guid RoomId, IReadOnlyList<PlayerScore> Scores)> ScoreUpdates { get; } = [];
         public List<RoundEndedNotification> RoundEnded { get; } = [];
         public List<GameOverResult> GameOver { get; } = [];
+
+        public List<CanvasActionApplied> CanvasEvents { get; } = [];
+        public List<MatchCancelledNotification> CancelledMatches { get; } = [];
+
+        public Task NotifyCanvasActionAsync(CanvasActionApplied notification)
+        {
+            CanvasEvents.Add(notification);
+            return Task.CompletedTask;
+        }
+
+        public Task NotifyMatchCancelledAsync(MatchCancelledNotification notification)
+        {
+            CancelledMatches.Add(notification);
+            return Task.CompletedTask;
+        }
 
         public Task NotifyGameStartedAsync(GameStartedNotification notification, CancellationToken ct = default)
         {

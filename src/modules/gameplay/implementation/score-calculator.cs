@@ -1,4 +1,4 @@
-namespace draw_and_guess.gameplay.implementation;
+namespace gameplay.implementation;
 
 internal static class ScoreCalculator
 {
