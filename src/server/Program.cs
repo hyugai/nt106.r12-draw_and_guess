@@ -1,4 +1,5 @@
 using Npgsql;
+using server.endpoints;
 using server.hubs;
 using auth;
 using rooms;
@@ -15,9 +16,13 @@ builder.Services.AddAuthorization();
 builder.Services.AddAuthModule();
 builder.Services.AddRoomsModule();
 builder.Services.AddGameplayModule();
-builder.Services.AddHistoryModule();
+builder.Services.AddHistoryModule(builder.Configuration);
 
 var app = builder.Build();
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapHistoryEndpoints();
 
 // application health check
 app.MapGet("/health", () => Results.Ok(new

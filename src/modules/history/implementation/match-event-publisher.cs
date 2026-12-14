@@ -11,6 +11,11 @@ internal sealed class MatchEventPublisher(
         MatchCompletedEvent match,
         CancellationToken ct = default)
     {
-        return channel.Writer.WriteAsync(match, ct);
+        var snapshot = match with
+        {
+            Players = Array.AsReadOnly(match.Players.ToArray())
+        };
+
+        return channel.Writer.WriteAsync(snapshot, ct);
     }
 }
