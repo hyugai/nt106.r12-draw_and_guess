@@ -105,8 +105,15 @@ public partial class UcOtpReset : UserControl
         var host = HostForm;
         if (host == null || string.IsNullOrWhiteSpace(_email)) return;
 
-        await host.AuthService.SendOtpAsync(_email);
-        StartCountdown();
+        try
+        {
+            await host.AuthService.SendOtpAsync(_email);
+            StartCountdown();
+        }
+        catch (NotSupportedException ex)
+        {
+            lblError.Text = ex.Message;
+        }
     }
 
     private void Input_KeyDown(object? sender, KeyEventArgs e)

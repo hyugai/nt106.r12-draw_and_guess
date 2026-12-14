@@ -68,12 +68,12 @@ public partial class UcLogin : UserControl
         {
             var session = await host.Api.LoginAsync(user, pass);
             if (!IsDisposed && !host.IsDisposed)
-                await host.CompleteAuthenticationAsync(session);
+                await host.CompleteAuthenticationAsync(session, chkRemember.Checked);
         }
         catch (Exception exception)
         {
             if (!IsDisposed)
-                lblError.Text = ServerRequestException.Describe(exception);
+                ShowError(ServerRequestException.Describe(exception));
         }
         finally
         {
@@ -81,6 +81,8 @@ public partial class UcLogin : UserControl
                 btnLogin.Enabled = true;
         }
     }
+
+    internal void ShowError(string message) => lblError.Text = message;
 
     private void lnkRegister_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
     {

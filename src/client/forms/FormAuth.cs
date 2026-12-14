@@ -1,10 +1,15 @@
 using System;
 using System.ComponentModel;
 using System.Drawing;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Draw___Guess.Home;
 using contracts.auth;
 using Draw___Guess.Networking;
+using Draw___Guess.Services;
+using Draw___Guess.Session;
+using IAuthService = Draw___Guess.Services.IAuthService;
 
 namespace Draw___Guess.Auth;
 
@@ -19,8 +24,29 @@ public partial class FormAuth : Form
 
     protected bool IsDesign => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
 
+    // Đăng nhập / đăng ký / lịch sử trận đi qua ServerApi (luồng multiplayer).
     private ServerApi? _api;
     internal ServerApi Api => _api ??= new ServerApi();
+
+    // Chỉ còn dùng cho quên mật khẩu (OTP).
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public IAuthService AuthService { get; set; } = CreateDefaultAuthService();
+
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public SessionStore Sessions { get; set; } = SessionStore.Shared;
+
+    public event Action<string>? AuthenticatedUser;
+
+    /// <summary>
+    /// Mặc định gọi server thật. Đặt biến môi trường DRAWGUESS_USE_MOCK_AUTH=1
+    /// để dùng tài khoản giả (admin / Demo@123) khi không chạy server.
+    /// </summary>
+    public static IAuthService CreateDefaultAuthService() =>
+        Environment.GetEnvironmentVariable("DRAWGUESS_USE_MOCK_AUTH") == "1"
+            ? new MockAuthService()
+            : new HttpAuthService();
 
     protected override void OnLoad(EventArgs e)
     {
@@ -29,27 +55,92 @@ public partial class FormAuth : Form
         Navigate(new UcLogin());
     }
 
+    protected override async void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (IsDesign) return;
+
+        // "Ghi nhớ đăng nhập": token còn hạn thì vào thẳng màn hình chính.
+        if (Sessions.TryRestore() is not { } saved)
+            return;
+
+        try
+        {
+            await CompleteAuthenticationAsync(
+                new AuthResult(saved.UserId, saved.Username, saved.AccessToken, saved.ExpiresAt),
+                remember: true);
+        }
+        catch (Exception exception)
+        {
+            // Server không kết nối được hoặc token bị từ chối: bỏ phiên đã lưu, ở lại màn đăng nhập.
+            Sessions.SignOut();
+            if (!IsDisposed && pnlHost.Controls.Count > 0 && pnlHost.Controls[0] is UcLogin login)
+                login.ShowError(ServerRequestException.Describe(exception));
+        }
+    }
+
+    // Vẽ cả cửa sổ vào buffer (WS_EX_COMPOSITED) để các control nền trong suốt
+    // không nhấp nháy khi đổi màn hình đăng nhập / đăng ký.
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
+            return cp;
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+    private const int WM_SETREDRAW = 0x000B;
+
     public void Navigate(UserControl uc)
     {
         if (uc == null) return;
 
-        foreach (Control existing in pnlHost.Controls)
-            existing.Dispose();
-
-        pnlHost.Controls.Clear();
-        uc.Anchor = AnchorStyles.None;
-        pnlHost.Controls.Add(uc);
-        CenterHostedControl();
-
-        AcceptButton = uc switch
+        // Tắt vẽ lại trong lúc đổi control để không thấy khung trống
+        // hay control mới "nhảy" từ góc (0,0) vào giữa.
+        bool redrawOff = IsHandleCreated;
+        if (redrawOff)
+            SendMessage(Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);
+        pnlHost.SuspendLayout();
+        try
         {
-            UcLogin login => login.DefaultButton,
-            UcRegister register => register.DefaultButton,
-            _ => null
-        };
+            var old = pnlHost.Controls.Cast<Control>().ToArray();
+
+            uc.Anchor = AnchorStyles.None;
+            uc.Visible = false;
+            pnlHost.Controls.Add(uc);
+            uc.BringToFront();
+            CenterHostedControl();
+            uc.Visible = true;
+
+            foreach (var existing in old)
+            {
+                pnlHost.Controls.Remove(existing);
+                existing.Dispose();
+            }
+
+            AcceptButton = uc switch
+            {
+                UcLogin login => login.DefaultButton,
+                UcRegister register => register.DefaultButton,
+                _ => null
+            };
+        }
+        finally
+        {
+            pnlHost.ResumeLayout(true);
+            if (redrawOff)
+            {
+                SendMessage(Handle, WM_SETREDRAW, new IntPtr(1), IntPtr.Zero);
+                Refresh();
+            }
+        }
     }
 
-    internal async Task CompleteAuthenticationAsync(AuthResult session)
+    internal async Task CompleteAuthenticationAsync(AuthResult session, bool remember)
     {
         await using var connection = new GameConnection(Api.BaseAddress, session,
             SynchronizationContext.Current ?? throw new InvalidOperationException("No WinForms UI context."));
@@ -57,6 +148,10 @@ public partial class FormAuth : Form
         await connection.ConnectAsync(timeout.Token);
         if (IsDisposed || Disposing)
             return;
+
+        // Chỉ lưu phiên sau khi kết nối server thành công.
+        Sessions.SignIn(new AuthSession(session.UserId, session.Username, session.AccessToken, session.ExpiresAt), remember);
+        AuthenticatedUser?.Invoke(session.Username);
 
         using var home = new FormHome(connection, Api);
         Hide();
@@ -66,6 +161,10 @@ public partial class FormAuth : Form
         }
         finally
         {
+            // Chỉ xoá phiên đã nhớ khi bấm Đăng xuất hoặc token hết hạn;
+            // đóng cửa sổ thì giữ lại để lần mở app sau tự đăng nhập.
+            if (home.LogoutRequested || connection.IsExpired)
+                Sessions.SignOut();
             if (!IsDisposed && !Disposing)
             {
                 Navigate(new UcLogin());
