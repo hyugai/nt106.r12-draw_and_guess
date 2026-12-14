@@ -136,6 +136,10 @@ public partial class FormHome : Form
         _browse.FlatAppearance.BorderSize = 0;
         _history.FlatAppearance.BorderSize = 0;
 
+        // Ô nhập mã phòng tự đổi chiều cao theo font sau khi scale,
+        // nên căn nút Tham gia theo nó để hai cái nằm cùng một hàng.
+        btnJoin.SetBounds(btnJoin.Left, txtRoomCode.Top, btnJoin.Width, txtRoomCode.Height);
+
         int gap = btnJoin.Left - txtRoomCode.Right;
         int width = (btnCreateRoom.Width - gap) / 2;
         int top = lblStatusError.Bottom + gap;
