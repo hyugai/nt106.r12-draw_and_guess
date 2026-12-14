@@ -23,6 +23,8 @@ partial class FormHome
     private RoundedButton btnCreateRoom = null!;
     private PlaceholderTextBox txtRoomCode = null!;
     private RoundedButton btnJoin = null!;
+    private RoundedButton btnBrowse = null!;
+    private RoundedButton btnHistory = null!;
     private StatusDot statusOnline = null!;
     private Label lblStatusError = null!;
 
@@ -48,6 +50,8 @@ partial class FormHome
         pnlBody = new RoundedPanel();
         lblStatusError = new Label();
         statusOnline = new StatusDot();
+        btnHistory = new RoundedButton();
+        btnBrowse = new RoundedButton();
         btnJoin = new RoundedButton();
         txtRoomCode = new PlaceholderTextBox();
         btnCreateRoom = new RoundedButton();
@@ -189,6 +193,8 @@ partial class FormHome
         pnlBody.BorderWidth = 2F;
         pnlBody.Controls.Add(lblStatusError);
         pnlBody.Controls.Add(statusOnline);
+        pnlBody.Controls.Add(btnHistory);
+        pnlBody.Controls.Add(btnBrowse);
         pnlBody.Controls.Add(btnJoin);
         pnlBody.Controls.Add(txtRoomCode);
         pnlBody.Controls.Add(btnCreateRoom);
@@ -197,13 +203,13 @@ partial class FormHome
         pnlBody.FillColor = Color.FromArgb(238, 235, 255);
         pnlBody.Location = new Point(152, 204);
         pnlBody.Name = "pnlBody";
-        pnlBody.Size = new Size(720, 320);
+        pnlBody.Size = new Size(720, 330);
         pnlBody.TabIndex = 1;
 
         // 
         // btnCreateRoom
         // 
-        btnCreateRoom.Anchor = AnchorStyles.Top;
+        btnCreateRoom.Anchor = AnchorStyles.Top | AnchorStyles.Left;
         btnCreateRoom.BackColor = Color.Transparent;
         btnCreateRoom.BorderColor = Color.White;
         btnCreateRoom.BorderWidth = 2F;
@@ -215,7 +221,7 @@ partial class FormHome
         btnCreateRoom.ForeColor = Color.White;
         btnCreateRoom.HoverColor = Color.FromArgb(242, 165, 244);
         btnCreateRoom.IconType = ButtonIconType.Users;
-        btnCreateRoom.Location = new Point(170, 56);
+        btnCreateRoom.Location = new Point(170, 44);
         btnCreateRoom.Name = "btnCreateRoom";
         btnCreateRoom.NormalColor = Color.FromArgb(232, 139, 235);
         btnCreateRoom.PressedColor = Color.FromArgb(210, 110, 215);
@@ -227,7 +233,7 @@ partial class FormHome
         // 
         // txtRoomCode
         // 
-        txtRoomCode.Anchor = AnchorStyles.Top;
+        txtRoomCode.Anchor = AnchorStyles.Top | AnchorStyles.Left;
         txtRoomCode.AutoUpperCase = false;
         txtRoomCode.BackColor = Color.Transparent;
         txtRoomCode.BorderColor = Color.FromArgb(201, 196, 255);
@@ -235,7 +241,7 @@ partial class FormHome
         txtRoomCode.FillColor = Color.White;
         txtRoomCode.Font = new Font("Arial", 11F, FontStyle.Bold, GraphicsUnit.Point);
         txtRoomCode.IsPassword = false;
-        txtRoomCode.Location = new Point(170, 136);
+        txtRoomCode.Location = new Point(170, 116);
         txtRoomCode.MaxLength = 6;
         txtRoomCode.Multiline = false;
         txtRoomCode.Name = "txtRoomCode";
@@ -249,7 +255,7 @@ partial class FormHome
         // 
         // btnJoin
         // 
-        btnJoin.Anchor = AnchorStyles.Top;
+        btnJoin.Anchor = AnchorStyles.Top | AnchorStyles.Left;
         btnJoin.BackColor = Color.Transparent;
         btnJoin.BorderColor = Color.White;
         btnJoin.BorderWidth = 1.5F;
@@ -262,7 +268,7 @@ partial class FormHome
         btnJoin.ForeColor = Color.White;
         btnJoin.HoverColor = Color.FromArgb(75, 72, 184);
         btnJoin.IconType = ButtonIconType.None;
-        btnJoin.Location = new Point(418, 136);
+        btnJoin.Location = new Point(418, 116);
         btnJoin.Name = "btnJoin";
         btnJoin.NormalColor = Color.FromArgb(47, 46, 148);
         btnJoin.PressedColor = Color.FromArgb(36, 35, 118);
@@ -272,13 +278,61 @@ partial class FormHome
         btnJoin.UseVisualStyleBackColor = false;
 
         // 
+        // btnBrowse
+        // 
+        btnBrowse.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+        btnBrowse.BackColor = Color.Transparent;
+        btnBrowse.BorderColor = Color.FromArgb(201, 196, 255);
+        btnBrowse.BorderWidth = 1.5F;
+        btnBrowse.CornerRadius = 12;
+        btnBrowse.Cursor = Cursors.Hand;
+        btnBrowse.FlatAppearance.BorderSize = 0;
+        btnBrowse.FlatStyle = FlatStyle.Flat;
+        btnBrowse.Font = new Font("Arial", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
+        btnBrowse.ForeColor = Color.FromArgb(42, 42, 122);
+        btnBrowse.HoverColor = Color.FromArgb(228, 224, 255);
+        btnBrowse.IconType = ButtonIconType.None;
+        btnBrowse.Location = new Point(170, 180);
+        btnBrowse.Name = "btnBrowse";
+        btnBrowse.NormalColor = Color.White;
+        btnBrowse.PressedColor = Color.FromArgb(212, 206, 250);
+        btnBrowse.Size = new Size(184, 42);
+        btnBrowse.TabIndex = 3;
+        btnBrowse.Text = "Danh sách phòng";
+        btnBrowse.UseVisualStyleBackColor = false;
+
+        // 
+        // btnHistory
+        // 
+        btnHistory.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+        btnHistory.BackColor = Color.Transparent;
+        btnHistory.BorderColor = Color.FromArgb(201, 196, 255);
+        btnHistory.BorderWidth = 1.5F;
+        btnHistory.CornerRadius = 12;
+        btnHistory.Cursor = Cursors.Hand;
+        btnHistory.FlatAppearance.BorderSize = 0;
+        btnHistory.FlatStyle = FlatStyle.Flat;
+        btnHistory.Font = new Font("Arial", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
+        btnHistory.ForeColor = Color.FromArgb(42, 42, 122);
+        btnHistory.HoverColor = Color.FromArgb(228, 224, 255);
+        btnHistory.IconType = ButtonIconType.None;
+        btnHistory.Location = new Point(366, 180);
+        btnHistory.Name = "btnHistory";
+        btnHistory.NormalColor = Color.White;
+        btnHistory.PressedColor = Color.FromArgb(212, 206, 250);
+        btnHistory.Size = new Size(184, 42);
+        btnHistory.TabIndex = 4;
+        btnHistory.Text = "Lịch sử trận đấu";
+        btnHistory.UseVisualStyleBackColor = false;
+
+        // 
         // lblStatusError
         // 
-        lblStatusError.Anchor = AnchorStyles.Top;
+        lblStatusError.Anchor = AnchorStyles.Top | AnchorStyles.Left;
         lblStatusError.BackColor = Color.Transparent;
         lblStatusError.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
         lblStatusError.ForeColor = Color.FromArgb(200, 16, 46);
-        lblStatusError.Location = new Point(170, 192);
+        lblStatusError.Location = new Point(170, 238);
         lblStatusError.Name = "lblStatusError";
         lblStatusError.Size = new Size(380, 24);
         lblStatusError.TabIndex = 3;
@@ -292,7 +346,7 @@ partial class FormHome
         statusOnline.Font = new Font("Arial", 8.5F, FontStyle.Bold, GraphicsUnit.Point);
         statusOnline.ForeColor = Color.FromArgb(42, 42, 122);
         statusOnline.IsOnline = true;
-        statusOnline.Location = new Point(604, 280);
+        statusOnline.Location = new Point(604, 290);
         statusOnline.Name = "statusOnline";
         statusOnline.Size = new Size(92, 22);
         statusOnline.StatusText = "ONLINE";
@@ -301,8 +355,8 @@ partial class FormHome
         // 
         // FormHome
         // 
-        AutoScaleDimensions = new SizeF(7F, 15F);
-        AutoScaleMode = AutoScaleMode.Font;
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
         BackColor = Color.FromArgb(91, 88, 201);
         ClientSize = new Size(1024, 576);
         Controls.Add(pnlBody);

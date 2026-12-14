@@ -9,8 +9,6 @@ public partial class FormHome : Form
 {
     private readonly GameConnection? _connection;
     private readonly ServerApi? _api;
-    private readonly Button _browse = new() { Text = "Danh sách phòng", Width = 145 };
-    private readonly Button _history = new() { Text = "Lịch sử trận đấu", Width = 145 };
     private readonly System.Windows.Forms.Timer _sessionTimer = new() { Interval = 1000 };
     private bool _busy;
 
@@ -40,12 +38,9 @@ public partial class FormHome : Form
         btnCreateRoom.Click += CreateRoom;
         btnJoin.Click += JoinRoom;
         btnLogout.Click += (_, _) => Close();
-        _browse.Click += BrowseRooms;
-        _history.Click += ShowHistory;
+        btnBrowse.Click += BrowseRooms;
+        btnHistory.Click += ShowHistory;
 
-        var actions = new FlowLayoutPanel { Bounds = new Rectangle(170, 224, 380, 38) };
-        actions.Controls.AddRange([_browse, _history]);
-        pnlBody.Controls.Add(actions);
         _sessionTimer.Tick += CheckSession;
     }
 
@@ -80,7 +75,7 @@ public partial class FormHome : Form
         var online = _connection?.IsConnected == true;
         statusOnline.IsOnline = online;
         statusOnline.StatusText = online ? "ONLINE" : "OFFLINE";
-        btnCreateRoom.Enabled = _browse.Enabled = online && !_busy;
+        btnCreateRoom.Enabled = btnBrowse.Enabled = online && !_busy;
         btnJoin.Enabled = online && !_busy && Guid.TryParse(txtRoomCode.ActualText.Trim(), out _);
     }
 
@@ -177,7 +172,19 @@ public partial class FormHome : Form
             if (!IsDisposed && _connection.IsConnected)
             {
                 using var form = new FormRoom(_connection, room, pendingNotifications);
-                form.ShowDialog(this);
+                Hide();
+                try
+                {
+                    form.ShowDialog();
+                }
+                finally
+                {
+                    if (!IsDisposed && !Disposing)
+                    {
+                        WindowState = FormWindowState.Maximized;
+                        Show();
+                    }
+                }
             }
         }
         catch (Exception exception)

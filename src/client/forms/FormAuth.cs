@@ -69,6 +69,7 @@ public partial class FormAuth : Form
             if (!IsDisposed && !Disposing)
             {
                 Navigate(new UcLogin());
+                WindowState = FormWindowState.Maximized;
                 Show();
             }
         }
