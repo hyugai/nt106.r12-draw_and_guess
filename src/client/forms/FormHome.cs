@@ -50,6 +50,7 @@ public partial class FormHome : Form
         if (_connection is null)
             return;
 
+        WindowState = FormWindowState.Maximized;
         _connection.Notification += OnNotification;
         _sessionTimer.Start();
         UpdateActions();
@@ -172,19 +173,7 @@ public partial class FormHome : Form
             if (!IsDisposed && _connection.IsConnected)
             {
                 using var form = new FormRoom(_connection, room, pendingNotifications);
-                Hide();
-                try
-                {
-                    form.ShowDialog();
-                }
-                finally
-                {
-                    if (!IsDisposed && !Disposing)
-                    {
-                        WindowState = FormWindowState.Maximized;
-                        Show();
-                    }
-                }
+                ShowDialogMaximized(form);
             }
         }
         catch (Exception exception)
@@ -207,6 +196,32 @@ public partial class FormHome : Form
             _busy = false;
             if (!IsDisposed)
                 UpdateActions();
+        }
+    }
+
+    private DialogResult ShowDialogMaximized(Form dialog)
+    {
+        dialog.StartPosition = FormStartPosition.CenterScreen;
+        dialog.WindowState = FormWindowState.Maximized;
+        void MaximizeOnLoad(object? _, EventArgs __)
+        {
+            dialog.Load -= MaximizeOnLoad;
+            dialog.WindowState = FormWindowState.Maximized;
+        }
+        dialog.Load += MaximizeOnLoad;
+        Hide();
+        try
+        {
+            return dialog.ShowDialog();
+        }
+        finally
+        {
+            dialog.Load -= MaximizeOnLoad;
+            if (!IsDisposed && !Disposing)
+            {
+                Show();
+                WindowState = FormWindowState.Maximized;
+            }
         }
     }
 }

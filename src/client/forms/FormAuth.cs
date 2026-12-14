@@ -26,6 +26,7 @@ public partial class FormAuth : Form
     {
         base.OnLoad(e);
         if (IsDesign) return;
+        WindowState = FormWindowState.Maximized;
         Navigate(new UcLogin());
     }
 
@@ -59,6 +60,12 @@ public partial class FormAuth : Form
             return;
 
         using var home = new FormHome(connection, Api);
+        void MaximizeHome(object? _, EventArgs __)
+        {
+            home.Load -= MaximizeHome;
+            home.WindowState = FormWindowState.Maximized;
+        }
+        home.Load += MaximizeHome;
         Hide();
         try
         {
@@ -66,11 +73,12 @@ public partial class FormAuth : Form
         }
         finally
         {
+            home.Load -= MaximizeHome;
             if (!IsDisposed && !Disposing)
             {
                 Navigate(new UcLogin());
-                WindowState = FormWindowState.Maximized;
                 Show();
+                WindowState = FormWindowState.Maximized;
             }
         }
     }

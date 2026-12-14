@@ -63,6 +63,7 @@ public partial class FormRoom : Form
         base.OnLoad(e);
         if (_connection is null)
             return;
+        WindowState = FormWindowState.Maximized;
         _connection.Notification += OnNotification;
         _clock.Start();
         UpdatePlayers();
