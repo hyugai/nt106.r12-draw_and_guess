@@ -42,6 +42,7 @@ internal sealed class MatchHistoryDialog : Form
         _api = api;
         _session = session;
         Text = "Lịch sử trận đấu";
+        Icon = ThemePalette.AppIcon;
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(600, 420);
         MinimumSize = new Size(520, 350);

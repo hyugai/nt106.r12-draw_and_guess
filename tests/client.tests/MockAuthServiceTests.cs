@@ -5,13 +5,9 @@ namespace client.tests;
 public class MockAuthServiceTests
 {
     [Theory]
-    [InlineData("admin", "Demo@123", true)]
-    [InlineData("  ADMIN  ", "Demo@123", true)]
-    [InlineData("client", "Demo@123", true)]
-    [InlineData("admin", "wrongpass", false)]
     [InlineData("unknown_user", "Demo@123", false)]
     [InlineData("", "Demo@123", false)]
-    [InlineData("admin", "   ", false)]
+    [InlineData("user", "   ", false)]
     public async Task LoginAsync_ReturnsExpectedResult(string user, string pass, bool expected)
     {
         var auth = new MockAuthService();
@@ -36,7 +32,6 @@ public class MockAuthServiceTests
     [InlineData("", "a@b.com", "123456")]
     [InlineData("newuser", "", "123456")]
     [InlineData("newuser", "a@b.com", "12345")]
-    [InlineData("admin", "dup@uit.edu.vn", "Demo@123")]
     public async Task RegisterAsync_InvalidOrDuplicate_ReturnsFalse(string user, string email, string pass)
     {
         var auth = new MockAuthService();

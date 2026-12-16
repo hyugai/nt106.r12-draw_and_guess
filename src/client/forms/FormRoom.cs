@@ -21,6 +21,7 @@ public partial class FormRoom : Form
     private bool _starting;
     private bool _drawing;
     private bool _guessing;
+    private bool _returning;
     private readonly HashSet<Guid> _correctGuesses = [];
     private IReadOnlyList<PlayerScore> _scores = [];
     private readonly System.Windows.Forms.Timer _clock = new() { Interval = 250 };
@@ -28,6 +29,7 @@ public partial class FormRoom : Form
     public FormRoom()
     {
         InitializeComponent();
+        Icon = Draw___Guess.Theme.Theme.AppIcon;
         Draw___Guess.Theme.FontLoader.ApplyFont(this);
     }
 
@@ -54,7 +56,7 @@ public partial class FormRoom : Form
                 lblRoomCode.Text = roomIdDisplay;
         };
 
-        btnLeave.Click += (_, _) => Close();
+        btnLeave.Click += (_, _) => ReturnToHome();
         btnSettings.Text = "Bắt đầu";
         btnSettings.Click += StartGame;
         ucGameBoard.Canvas.UseServerDrawing = true;
@@ -80,6 +82,26 @@ public partial class FormRoom : Form
             OnNotification(message);
     }
 
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!_returning && e.CloseReason == CloseReason.UserClosing)
+        {
+            if (!Draw___Guess.Theme.Theme.ConfirmExitApplication())
+            {
+                e.Cancel = true;
+                return;
+            }
+            Application.Exit();
+        }
+        base.OnFormClosing(e);
+    }
+
+    private void ReturnToHome()
+    {
+        _returning = true;
+        Close();
+    }
+
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         if (_connection is not null)
@@ -102,7 +124,7 @@ public partial class FormRoom : Form
         switch (message)
         {
             case ConnectionStatus.Reconnecting or ConnectionStatus.Disconnected:
-                Close();
+                ReturnToHome();
                 break;
             case RoomSnapshot room when room.RoomId == roomId:
                 _room = room;
@@ -219,7 +241,7 @@ public partial class FormRoom : Form
 
         var room = _room;
         ucPlayerList.MaxPlayers = room.MaxPlayers;
-        lblPlayers.Text = $"{room.Players.Count}/{room.MaxPlayers}";
+        lblPlayers.Text = room.Name;
         lblRound.Text = _roundNumber > 0 ? $"Vòng {_roundNumber}/{_totalRounds}"
             : $"Số vòng: {room.RoundCount ?? room.Players.Count}";
         btnSettings.Visible = room.HostId == _connection.Session.UserId && _matchId is null;

@@ -64,16 +64,17 @@ partial class FormHome
         // pnlTop
         // 
         pnlTop.BgColor = Color.FromArgb(91, 88, 201);
+        pnlTop.Controls.Add(pnlBody);
         pnlTop.Controls.Add(pnlProfile);
         pnlTop.Controls.Add(avatarRow);
         pnlTop.Controls.Add(lblTitle);
         pnlTop.Controls.Add(lblLogo);
-        pnlTop.Dock = DockStyle.Top;
+        pnlTop.Dock = DockStyle.Fill;
         pnlTop.HeaderTitle = "";
         pnlTop.Location = new Point(0, 0);
         pnlTop.Name = "pnlTop";
         pnlTop.ShowLogo = false;
-        pnlTop.Size = new Size(1024, 196);
+        pnlTop.Size = new Size(1024, 576);
         pnlTop.TabIndex = 0;
 
         // 
@@ -359,7 +360,6 @@ partial class FormHome
         AutoScaleMode = AutoScaleMode.Dpi;
         BackColor = Color.FromArgb(91, 88, 201);
         ClientSize = new Size(1024, 576);
-        Controls.Add(pnlBody);
         Controls.Add(pnlTop);
         MinimumSize = new Size(900, 520);
         Name = "FormHome";

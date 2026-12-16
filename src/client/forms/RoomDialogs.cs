@@ -13,6 +13,7 @@ internal sealed class CreateRoomDialog : Form
     public CreateRoomDialog(string username)
     {
         Text = "Tạo phòng";
+        Icon = ThemePalette.AppIcon;
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         ClientSize = new Size(440, 290);
@@ -158,6 +159,7 @@ internal sealed class RoomBrowser : Form
     {
         _connection = connection;
         Text = "Danh sách phòng";
+        Icon = ThemePalette.AppIcon;
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(560, 410);
         MinimumSize = new Size(480, 340);

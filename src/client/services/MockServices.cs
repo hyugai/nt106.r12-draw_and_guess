@@ -9,11 +9,7 @@ namespace Draw___Guess.Services;
 
 public class MockAuthService : IAuthService
 {
-    private static readonly Dictionary<string, (string Password, string Email)> Accounts = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["admin"] = ("Demo@123", "admin@uit.edu.vn"),
-        ["client"] = ("Demo@123", "client@uit.edu.vn"),
-    };
+    private static readonly Dictionary<string, (string Password, string Email)> Accounts = new(StringComparer.OrdinalIgnoreCase);
 
     public Task<bool> LoginAsync(string user, string pass)
     {

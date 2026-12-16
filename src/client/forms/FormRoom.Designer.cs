@@ -120,7 +120,7 @@ partial class FormRoom
         lblRoomCode.ForeColor = Color.White;
         lblRoomCode.Location = new Point(14, 6);
         lblRoomCode.Name = "lblRoomCode";
-        lblRoomCode.Size = new Size(148, 30);
+        lblRoomCode.Size = new Size(124, 30);
         lblRoomCode.TabIndex = 0;
         lblRoomCode.Text = "Phòng: abc123";
         lblRoomCode.TextAlign = ContentAlignment.MiddleLeft;
@@ -128,14 +128,15 @@ partial class FormRoom
         // 
         // lblPlayers
         // 
+        lblPlayers.AutoEllipsis = true;
         lblPlayers.BackColor = Color.Transparent;
         lblPlayers.Font = new Font("Arial", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
         lblPlayers.ForeColor = Color.FromArgb(238, 235, 255);
-        lblPlayers.Location = new Point(164, 6);
+        lblPlayers.Location = new Point(140, 6);
         lblPlayers.Name = "lblPlayers";
-        lblPlayers.Size = new Size(104, 30);
+        lblPlayers.Size = new Size(130, 30);
         lblPlayers.TabIndex = 1;
-        lblPlayers.Text = "1/8 người";
+        lblPlayers.Text = "Tên phòng";
         lblPlayers.TextAlign = ContentAlignment.MiddleCenter;
 
         // 

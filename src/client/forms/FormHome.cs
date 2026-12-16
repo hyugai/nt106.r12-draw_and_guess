@@ -11,10 +11,12 @@ public partial class FormHome : Form
     private readonly ServerApi? _api;
     private readonly System.Windows.Forms.Timer _sessionTimer = new() { Interval = 1000 };
     private bool _busy;
+    private bool _returning;
 
     public FormHome()
     {
         InitializeComponent();
+        Icon = Draw___Guess.Theme.Theme.AppIcon;
         Draw___Guess.Theme.FontLoader.ApplyFont(this);
     }
 
@@ -38,7 +40,7 @@ public partial class FormHome : Form
         };
         btnCreateRoom.Click += CreateRoom;
         btnJoin.Click += JoinRoom;
-        btnLogout.Click += (_, _) => Close();
+        btnLogout.Click += (_, _) => ReturnToLogin();
         btnBrowse.Click += BrowseRooms;
         btnHistory.Click += ShowHistory;
 
@@ -66,10 +68,30 @@ public partial class FormHome : Form
         base.OnFormClosed(e);
     }
 
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!_returning && e.CloseReason == CloseReason.UserClosing)
+        {
+            if (!Draw___Guess.Theme.Theme.ConfirmExitApplication())
+            {
+                e.Cancel = true;
+                return;
+            }
+            Application.Exit();
+        }
+        base.OnFormClosing(e);
+    }
+
+    private void ReturnToLogin()
+    {
+        _returning = true;
+        Close();
+    }
+
     private void CheckSession(object? sender, EventArgs e)
     {
         if (_connection?.IsExpired == true)
-            Close();
+            ReturnToLogin();
     }
 
     private void UpdateActions()
@@ -106,11 +128,10 @@ public partial class FormHome : Form
 
     private void CenterBodyPanel()
     {
-        var avatar = pnlTop.PointToScreen(avatarRow.Location);
-        int avatarBottom = PointToClient(avatar).Y + avatarRow.Height;
+        int avatarBottom = avatarRow.Bottom;
         pnlBody.Location = new Point(
-            Math.Max(0, (ClientSize.Width - pnlBody.Width) / 2),
-            Math.Max(avatarBottom + 16, pnlTop.Bottom + (ClientSize.Height - pnlTop.Bottom - pnlBody.Height) / 2));
+            Math.Max(0, (pnlTop.ClientSize.Width - pnlBody.Width) / 2),
+            Math.Max(avatarBottom + 16, avatarBottom + (pnlTop.ClientSize.Height - avatarBottom - pnlBody.Height) / 2));
     }
 
     private async void CreateRoom(object? sender, EventArgs e)
@@ -147,7 +168,7 @@ public partial class FormHome : Form
         using var history = new MatchHistoryDialog(_api, _connection.Session);
         history.ShowDialog(this);
         if (history.SessionExpired)
-            Close();
+            ReturnToLogin();
     }
 
     private async Task OpenRoomAsync(Func<Task<RoomSnapshot>> join)

@@ -13,6 +13,7 @@ public partial class FormAuth : Form
     public FormAuth()
     {
         InitializeComponent();
+        Icon = Draw___Guess.Theme.Theme.AppIcon;
         Draw___Guess.Theme.FontLoader.ApplyFont(this);
         pnlHost.Resize += (_, _) => CenterHostedControl();
     }
@@ -116,12 +117,7 @@ public partial class FormAuth : Form
     {
         if (!IsDesign && e.CloseReason == CloseReason.UserClosing)
         {
-            var res = MessageBox.Show(
-                "Bạn có chắc chắn muốn thoát ứng dụng?",
-                "Xác nhận thoát",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
-            if (res != DialogResult.Yes)
+            if (!Draw___Guess.Theme.Theme.ConfirmExitApplication())
             {
                 e.Cancel = true;
                 return;

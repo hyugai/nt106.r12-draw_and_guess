@@ -29,6 +29,27 @@ public static class Theme
         ColorTranslator.FromHtml("#EC4899")
     ];
 
+    private static readonly Lazy<Icon?> CachedAppIcon = new(() =>
+    {
+        try
+        {
+            return Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        }
+        catch
+        {
+            return null;
+        }
+    });
+
+    public static Icon? AppIcon => CachedAppIcon.Value;
+
+    public static bool ConfirmExitApplication()
+        => MessageBox.Show(
+            "Bạn có chắc chắn muốn thoát ứng dụng?",
+            "Xác nhận thoát",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question) == DialogResult.Yes;
+
     public static int AvatarIndexForUser(Guid userId)
         => userId.ToByteArray()[0] % AvatarBox.IconPoolCount;
 
