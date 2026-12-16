@@ -1,5 +1,8 @@
 using contracts.rooms;
+using Draw___Guess.Controls;
 using Draw___Guess.Networking;
+using Draw___Guess.Theme;
+using ThemePalette = Draw___Guess.Theme.Theme;
 
 namespace Draw___Guess.Home;
 
@@ -12,60 +15,133 @@ internal sealed class CreateRoomDialog : Form
         Text = "Tạo phòng";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        ClientSize = new Size(370, 205);
+        ClientSize = new Size(440, 290);
         MaximizeBox = MinimizeBox = false;
+        BackColor = ThemePalette.Bg;
+        Padding = new Padding(14);
 
-        var name = new TextBox { Text = $"Phòng của {username}", MaxLength = 64, Dock = DockStyle.Fill };
+        var card = ThemePalette.CreateCard(ThemePalette.Lavender, 22, new Padding(18, 14, 18, 14));
+        var title = new Label
+        {
+            Text = "TẠO PHÒNG MỚI",
+            Dock = DockStyle.Top,
+            Height = 32,
+            ForeColor = ThemePalette.Ink,
+            Font = FontLoader.GetFont(14f, FontStyle.Bold),
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+
+        var name = new PlaceholderTextBox
+        {
+            Text = $"Phòng của {username}",
+            PlaceholderText = "Nhập tên phòng…",
+            MaxLength = 64,
+            FillColor = Color.White,
+            BorderColor = ThemePalette.Border,
+            TextColor = ThemePalette.Ink,
+            PlaceholderColor = Color.FromArgb(145, 143, 190),
+            CornerRadius = 12,
+            Dock = DockStyle.Fill,
+            Height = 38
+        };
         var capacity = new NumericUpDown
         {
-            Minimum = RoomRules.MinimumRoundPlayers, Maximum = RoomRules.MaximumPlayers, Value = 8
+            Minimum = RoomRules.MinimumRoundPlayers,
+            Maximum = RoomRules.MaximumPlayers,
+            Value = 8,
+            BackColor = Color.White,
+            ForeColor = ThemePalette.Ink,
+            BorderStyle = BorderStyle.FixedSingle,
+            Width = 90
         };
-        var rounds = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        var rounds = new ComboBox { Dock = DockStyle.Fill };
+        ThemePalette.StyleOwnerDrawComboBox(rounds);
         rounds.Items.Add("Mỗi người vẽ một vòng");
         foreach (var count in Enumerable.Range(1, RoomRules.MaximumRounds))
             rounds.Items.Add(count);
         rounds.SelectedIndex = 0;
 
-        var create = new Button { Text = "Tạo phòng", AutoSize = true };
-        var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel, AutoSize = true };
-        var actions = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill };
+        var create = ThemePalette.CreatePrimaryButton("Tạo phòng", 128);
+        var cancel = ThemePalette.CreateSecondaryButton("Hủy", 96);
+        cancel.DialogResult = DialogResult.Cancel;
+
+        var actions = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            Dock = DockStyle.Bottom,
+            Height = 46,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 6, 0, 0)
+        };
         actions.Controls.AddRange([cancel, create]);
-        var layout = new TableLayoutPanel { ColumnCount = 2, RowCount = 4, Dock = DockStyle.Fill, Padding = new Padding(16) };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+
+        var layout = new TableLayoutPanel
+        {
+            ColumnCount = 2,
+            RowCount = 3,
+            Dock = DockStyle.Fill,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 8, 0, 4)
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.Controls.Add(new Label { Text = "Tên phòng", AutoSize = true }, 0, 0);
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+
+        layout.Controls.Add(MakeFieldLabel("Tên phòng"), 0, 0);
         layout.Controls.Add(name, 1, 0);
-        layout.Controls.Add(new Label { Text = "Số người tối đa", AutoSize = true }, 0, 1);
+        layout.Controls.Add(MakeFieldLabel("Số người tối đa"), 0, 1);
         layout.Controls.Add(capacity, 1, 1);
-        layout.Controls.Add(new Label { Text = "Số vòng", AutoSize = true }, 0, 2);
+        layout.Controls.Add(MakeFieldLabel("Số vòng"), 0, 2);
         layout.Controls.Add(rounds, 1, 2);
-        layout.Controls.Add(actions, 0, 3);
-        layout.SetColumnSpan(actions, 2);
-        Controls.Add(layout);
+
+        card.Controls.Add(layout);
+        card.Controls.Add(actions);
+        card.Controls.Add(title);
+        Controls.Add(card);
+
         AcceptButton = create;
         CancelButton = cancel;
+        FontLoader.ApplyFont(this);
 
         create.Click += (_, _) =>
         {
-            if (string.IsNullOrWhiteSpace(name.Text))
+            var roomName = name.ActualText;
+            if (string.IsNullOrWhiteSpace(roomName))
             {
                 name.Focus();
                 return;
             }
 
-            Request = new CreateRoomRequest(name.Text.Trim(), (int)capacity.Value, rounds.SelectedItem as int?);
+            Request = new CreateRoomRequest(roomName.Trim(), (int)capacity.Value, rounds.SelectedItem as int?);
             DialogResult = DialogResult.OK;
         };
     }
+
+    private static Label MakeFieldLabel(string text) => new()
+    {
+        Text = text,
+        Dock = DockStyle.Fill,
+        ForeColor = ThemePalette.Ink,
+        Font = FontLoader.GetFont(10f, FontStyle.Bold),
+        TextAlign = ContentAlignment.MiddleLeft
+    };
 }
 
 internal sealed class RoomBrowser : Form
 {
     private readonly GameConnection _connection;
-    private readonly ListBox _rooms = new() { Dock = DockStyle.Fill };
-    private readonly Button _join = new() { Text = "Tham gia", AutoSize = true, Enabled = false };
-    private readonly Button _copy = new() { Text = "Sao chép ID", AutoSize = true, Enabled = false };
-    private readonly Label _status = new() { Dock = DockStyle.Top, Height = 25, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly ListBox _rooms = new();
+    private readonly RoundedButton _join = ThemePalette.CreatePrimaryButton("Tham gia", 120);
+    private readonly RoundedButton _copy = ThemePalette.CreateSecondaryButton("Sao chép ID", 126);
+    private readonly Label _status = new()
+    {
+        Dock = DockStyle.Top,
+        Height = 26,
+        ForeColor = ThemePalette.Ink,
+        TextAlign = ContentAlignment.MiddleLeft
+    };
     private int _version;
 
     private sealed record RoomEntry(RoomSnapshot Snapshot)
@@ -83,11 +159,45 @@ internal sealed class RoomBrowser : Form
         _connection = connection;
         Text = "Danh sách phòng";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(480, 335);
-        var refresh = new Button { Text = "Làm mới", AutoSize = true };
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 42, Padding = new Padding(6) };
+        ClientSize = new Size(560, 410);
+        MinimumSize = new Size(480, 340);
+        BackColor = ThemePalette.Bg;
+        Padding = new Padding(14);
+
+        _join.Enabled = false;
+        _copy.Enabled = false;
+        ThemePalette.StyleOwnerDrawListBox(_rooms);
+
+        var card = ThemePalette.CreateCard(ThemePalette.Lavender, 22, new Padding(16, 12, 16, 12));
+        var title = new Label
+        {
+            Text = "DANH SÁCH PHÒNG",
+            Dock = DockStyle.Top,
+            Height = 32,
+            ForeColor = ThemePalette.Ink,
+            Font = FontLoader.GetFont(14f, FontStyle.Bold),
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        var listCard = ThemePalette.CreateCard(Color.White, 14, new Padding(8));
+        listCard.BorderWidth = 1.5f;
+        listCard.Controls.Add(_rooms);
+
+        var refresh = ThemePalette.CreateAccentButton("Làm mới", 110);
+        var actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 48,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 8, 0, 0)
+        };
         actions.Controls.AddRange([_join, _copy, refresh]);
-        Controls.AddRange([_rooms, _status, actions]);
+
+        card.Controls.Add(listCard);
+        card.Controls.Add(_status);
+        card.Controls.Add(title);
+        card.Controls.Add(actions);
+        Controls.Add(card);
+        FontLoader.ApplyFont(this);
 
         _rooms.SelectedIndexChanged += (_, _) =>
         {

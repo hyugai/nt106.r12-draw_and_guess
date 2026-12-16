@@ -14,6 +14,7 @@ public class PlayerCard : RoundedPanel
     private int _avatarIndex = 5;
     private bool _isDrawing;
     private bool _isSelf;
+    private bool _isHost;
     private int _score;
     private bool _hasGuessed;
     private bool _showScore;
@@ -76,6 +77,14 @@ public class PlayerCard : RoundedPanel
         set { _isSelf = value; Invalidate(); }
     }
 
+    [Category("DrawGuess"), DefaultValue(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
+    public bool IsHost
+    {
+        get => _isHost;
+        set { _isHost = value; Invalidate(); }
+    }
+
     [Category("DrawGuess"), DefaultValue(0)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public int Score
@@ -108,7 +117,7 @@ public class PlayerCard : RoundedPanel
 
         int avatarSize = Math.Max(22, Math.Min(34, Height - 14));
         var avatarRect = new RectangleF(10f, (Height - avatarSize) / 2f, avatarSize, avatarSize);
-        AvatarBox.DrawAvatar(g, avatarRect, _avatarIndex, false, Color.White, 1.5f, _avatarBgColor);
+        AvatarBox.DrawAvatar(g, avatarRect, _avatarIndex, _isHost, Color.White, 1.5f, _avatarBgColor);
 
         int rightReserve = _hasGuessed ? 28 : 8;
         int textX = (int)avatarRect.Right + 9;

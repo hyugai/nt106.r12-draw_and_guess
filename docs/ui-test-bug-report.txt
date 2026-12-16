@@ -1,0 +1,48 @@
+BÁO CÁO LỖI KIỂM THỬ UI – DRAW & GUESS
+=========================================
+
+1. KẾT QUẢ CHẠY THỬ & TEST TỰ ĐỘNG
+- Docker Stack: draw-and-guess-postgres-1 (Healthy), draw-and-guess-server-1 (/health -> Healthy, /health/db -> Connected)
+- Automated Tests (draw-and-guess.sln): 103 Passed, 7 Skipped, 0 Failed
+- Kiểm thử UI thực tế (client.exe):
+  + UI-001, UI-002: Mở form Đăng nhập, bỏ trống tài khoản/mật khẩu bấm Enter -> hiện đúng thông báo lỗi và ErrorProvider.
+  + Đăng ký -> Đăng nhập -> ẩn FormAuth, mở FormHome phóng to (Maximized), layout FormHome hiển thị chuẩn, không đè nút.
+
+-----------------------------------------
+2. CÁC LỖI PHÁT HIỆN ĐƯỢC
+
+[1] UI-100 / UI-101 — Văng khỏi phòng ngay khi mạng chập chờn
+- Mức độ: Major
+- Vị trí: src/client/forms/FormRoom.cs (dòng 95-97)
+- Hiện trạng: Khi nhận ConnectionStatus.Reconnecting, FormRoom gọi ngay Close(), khiến người chơi bị đá khỏi phòng thay vì chờ tự kết nối lại.
+- Đề xuất sửa: Chỉ hiển thị trạng thái "Đang kết nối lại…" khi Reconnecting, và chỉ Close() khi Disconnected hẳn.
+
+[2] UI-036 / UI-052 — Xử lý lệch sequence nét vẽ bằng cách đóng phòng
+- Mức độ: Major
+- Vị trí: src/client/forms/FormRoom.cs (dòng 294-299)
+- Hiện trạng: Nếu notification.Sequence != _canvasSequence + 1, client hiện MessageBox "Nét vẽ không đồng bộ..." rồi gọi Close() thoát phòng luôn.
+
+[3] UI-053 — Không hỗ trợ vào lại/xem tiếp hình đang vẽ giữa lượt
+- Mức độ: Major
+- Vị trí: src/client/forms/RoomDialogs.cs (dòng 94)
+- Hiện trạng: RoomBrowser khóa nút Tham gia khi IsPlaying == true, và FormRoom không có cơ chế nhận snapshot các nét đã vẽ từ đầu lượt nếu người chơi vào giữa lượt.
+
+[4] UI-034, UI-037, UI-038 — Thiếu công cụ Tẩy, Redo và xác nhận Xóa tất cả
+- Mức độ: Minor
+- Vị trí: src/client/usercontrols/Room/UcGameBoard.cs (dòng 22-32)
+- Hiện trạng: Thanh công cụ chỉ có Pen, Line, Ellipse, Rect, Fill, Undo, Clear. Chưa có nút Tẩy (Eraser), chưa có Redo, và bấm Xóa tất cả thực hiện ngay không có hộp thoại xác nhận.
+
+[5] UI-081, UI-084 — Thiếu màn hình tóm tắt lượt & bảng xếp hạng top 3
+- Mức độ: Minor
+- Vị trí: src/client/forms/FormRoom.cs (dòng 148-162)
+- Hiện trạng: Cuối lượt và cuối game chỉ in 1 dòng text vào khung chat (ShowStatus), chưa có popup/overlay tóm tắt đáp án, điểm cộng từng người hay bảng xếp hạng kết thúc trận.
+
+[6] UI-123 — PlaceholderTextBox & RoundedButton chưa hỗ trợ tốt Accessibility / UIA
+- Mức độ: Minor
+- Vị trí: src/client/controls/Common/PlaceholderTextBox.cs
+- Hiện trạng: Khi điền text qua UIA ValuePattern (set_value), cờ _showingPlaceholder không tự tắt khiến validation vẫn báo "Vui lòng nhập...". Ngoài ra RoundedButton hiển thị dưới dạng Pane trên UIA tree thay vì Button.
+
+-----------------------------------------
+3. CÁC MỤC CHƯA TRIỂN KHAI / KHÔNG ÁP DỤNG
+- Chưa có tính năng: UI-013/UI-014 (đổi cài đặt phòng ngay trong lobby), UI-018 (kick người chơi), UI-021/UI-024 (người vẽ chọn 2-3 từ), UI-063 (thông báo gần đúng), UI-069 (gợi ý chữ cái theo thời gian), UI-090..UI-092 (âm thanh & hiệu ứng).
+- Không áp dụng (do app là WinForms Desktop, không phải Web): UI-031, UI-112..UI-117.

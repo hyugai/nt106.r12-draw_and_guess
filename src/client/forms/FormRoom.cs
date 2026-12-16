@@ -38,12 +38,20 @@ public partial class FormRoom : Form
         _pendingNotifications = pendingNotifications;
         Text = $"Draw & Guess — {room.Name}";
         lblUsername.Text = connection.Session.Username;
-        lblRoomCode.Text = "Sao chép ID phòng";
+        avatarUser.AvatarIndex = Draw___Guess.Theme.Theme.AvatarIndexForUser(connection.Session.UserId);
+        var fullRoomId = room.RoomId.ToString();
+        var roomIdDisplay = $"ID: {fullRoomId[..8]}…";
+        lblRoomCode.Text = roomIdDisplay;
         lblRoomCode.Cursor = Cursors.Hand;
-        lblRoomCode.Click += (_, _) =>
+        new ToolTip().SetToolTip(lblRoomCode, $"ID phòng: {fullRoomId}\nBấm để sao chép");
+        lblRoomCode.Click += async (_, _) =>
         {
-            Clipboard.SetText(room.RoomId.ToString());
-            ShowStatus("Đã sao chép ID phòng.");
+            Clipboard.SetText(fullRoomId);
+            ShowStatus($"Đã sao chép ID phòng: {fullRoomId}");
+            lblRoomCode.Text = "Đã sao chép!";
+            await Task.Delay(1500);
+            if (!IsDisposed)
+                lblRoomCode.Text = roomIdDisplay;
         };
 
         btnLeave.Click += (_, _) => Close();
@@ -83,6 +91,7 @@ public partial class FormRoom : Form
     private bool IsDrawer => _connection is not null && _drawerId == _connection.Session.UserId;
     private bool CanGuess => _roundActive && !IsDrawer && !_guessing && _connection?.IsConnected == true &&
         !_correctGuesses.Contains(_connection.Session.UserId);
+    private bool CanChatInLobby => !_roundActive && !_guessing && _connection?.IsConnected == true;
 
     private void OnNotification(object message)
     {
@@ -141,6 +150,9 @@ public partial class FormRoom : Form
                 UpdateInput();
                 UpdatePlayers();
                 break;
+            case RoomChatMessage chat when chat.RoomId == roomId:
+                chatBox.AddMessage(new ChatMessage { Sender = chat.SenderUsername, Text = chat.Text });
+                break;
             case ScoreUpdatedNotification scores when scores.RoomId == roomId:
                 _scores = scores.Scores;
                 UpdatePlayers();
@@ -190,7 +202,7 @@ public partial class FormRoom : Form
         UpdateClock();
     }
 
-    private void UpdateInput() => chatBox.IsInputEnabled = CanGuess;
+    private void UpdateInput() => chatBox.IsInputEnabled = CanGuess || CanChatInLobby;
 
     private void UpdateClock()
     {
@@ -211,15 +223,16 @@ public partial class FormRoom : Form
         lblRound.Text = _roundNumber > 0 ? $"Vòng {_roundNumber}/{_totalRounds}"
             : $"Số vòng: {room.RoundCount ?? room.Players.Count}";
         btnSettings.Visible = room.HostId == _connection.Session.UserId && _matchId is null;
+        avatarUser.ShowCrown = room.HostId == _connection.Session.UserId;
         btnSettings.Enabled = !_starting && _connection.IsConnected &&
             room.Players.Count >= RoomRules.MinimumRoundPlayers && !room.IsPlaying;
         btnSettings.Text = room.Players.Count < RoomRules.MinimumRoundPlayers
             ? $"Chờ {room.Players.Count}/{RoomRules.MinimumRoundPlayers}" : "Bắt đầu";
 
-        var players = room.Players.Select((player, index) => new PlayerInfo
+        var players = room.Players.Select(player => new PlayerInfo
         {
             Name = player.Username,
-            AvatarIndex = index % 8,
+            AvatarIndex = Draw___Guess.Theme.Theme.AvatarIndexForUser(player.UserId),
             IsSelf = player.UserId == _connection.Session.UserId,
             IsHost = player.UserId == room.HostId,
             IsDrawing = _roundActive && player.UserId == _drawerId,
@@ -247,11 +260,31 @@ public partial class FormRoom : Form
 
     private async void SubmitGuess(string guess)
     {
-        if (!CanGuess || _room is null || _connection is null || _matchId is not { } matchId)
+        if (_room is null || _connection is null)
+            return;
+
+        if (_roundActive)
+        {
+            if (!CanGuess || _matchId is not { } matchId)
+                return;
+            _guessing = true;
+            UpdateInput();
+            try { await _connection.GuessAsync(_room.RoomId, matchId, _roundNumber, guess); }
+            catch (Exception exception) { ShowStatus(ServerRequestException.Describe(exception)); }
+            finally
+            {
+                _guessing = false;
+                if (!IsDisposed)
+                    UpdateInput();
+            }
+            return;
+        }
+
+        if (!CanChatInLobby)
             return;
         _guessing = true;
         UpdateInput();
-        try { await _connection.GuessAsync(_room.RoomId, matchId, _roundNumber, guess); }
+        try { await _connection.SendChatAsync(_room.RoomId, guess); }
         catch (Exception exception) { ShowStatus(ServerRequestException.Describe(exception)); }
         finally
         {

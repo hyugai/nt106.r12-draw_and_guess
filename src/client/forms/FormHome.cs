@@ -23,6 +23,7 @@ public partial class FormHome : Form
         _connection = connection;
         _api = api;
         lblUsername.Text = connection.Session.Username;
+        avatarUser.AvatarIndex = Draw___Guess.Theme.Theme.AvatarIndexForUser(connection.Session.UserId);
 
         txtRoomCode.MaxLength = 36;
         txtRoomCode.PlaceholderText = "Nhập ID phòng…";

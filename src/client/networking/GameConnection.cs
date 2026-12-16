@@ -35,6 +35,7 @@ internal sealed class GameConnection : IAsyncDisposable
         Listen<SecretWordAssignedNotification>("SecretWordAssigned");
         Listen<CanvasActionApplied>("CanvasActionApplied");
         Listen<GuessReceivedNotification>("GuessReceived");
+        Listen<RoomChatMessage>("RoomChatReceived");
         Listen<ScoreUpdatedNotification>("ScoreUpdated");
         Listen<RoundEndedNotification>("RoundEnded");
         Listen<GameOverResult>("GameOver");
@@ -56,6 +57,8 @@ internal sealed class GameConnection : IAsyncDisposable
         => _hub.InvokeAsync("SubmitCanvasAction", roomId, matchId, roundNumber, action);
     public Task GuessAsync(Guid roomId, Guid matchId, int roundNumber, string guess)
         => _hub.InvokeAsync("SubmitRoundGuess", roomId, matchId, roundNumber, guess);
+    public Task SendChatAsync(Guid roomId, string message)
+        => _hub.InvokeAsync("SendRoomChat", roomId, message);
 
     private void Listen<T>(string method) where T : class => _hub.On<T>(method, Publish);
 

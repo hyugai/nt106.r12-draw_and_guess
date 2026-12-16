@@ -54,6 +54,22 @@ public sealed class GameHub : Hub
             guess, Context.ConnectionAborted);
     }
 
+    public async Task SendRoomChat(Guid roomId, string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return;
+
+        string trimmed = message.Trim();
+        if (trimmed.Length > 200)
+            trimmed = trimmed[..200];
+
+        var player = GetRoomPlayer(roomId);
+        await Clients.Group(roomId.ToString()).SendAsync(
+            "RoomChatReceived",
+            new RoomChatMessage(roomId, player.UserId, player.Username, trimmed),
+            Context.ConnectionAborted);
+    }
+
     public async Task<RoomSnapshot> CreateRoom(CreateRoomRequest request)
     {
         if (_roomService.GetRoomIdForConnection(Context.ConnectionId) is not null)

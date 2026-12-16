@@ -65,6 +65,7 @@ public partial class UcPlayerList : UserControl
                 AvatarBgColor = p.AvatarBgColor,
                 IsDrawing = p.IsDrawing,
                 IsSelf = p.IsSelf,
+                IsHost = p.IsHost,
                 Score = p.Score,
                 HasGuessed = p.HasGuessed,
                 ShowScore = showScores,

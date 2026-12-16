@@ -28,6 +28,13 @@ public sealed record RoomSnapshot(
     int? RoundCount = null
 );
 
+public sealed record RoomChatMessage(
+    Guid RoomId,
+    Guid SenderId,
+    string SenderUsername,
+    string Text
+);
+
 public interface IRoomService
 {
     RoomSnapshot CreateRoom(
