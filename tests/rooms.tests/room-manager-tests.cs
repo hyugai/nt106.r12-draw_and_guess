@@ -120,4 +120,35 @@ public sealed class RoomManagerTests
         Assert.Equal(1, results.Count(success => success));
         Assert.Equal(2, manager.GetRoom(room.RoomId)!.Players.Count);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void CreateRoom_ValidInitialHintCount_PersistsInSnapshot(int initialHintCount)
+    {
+        var manager = new RoomManager();
+        var host = CreatePlayer("Host");
+
+        var created = manager.CreateRoom(
+            new CreateRoomRequest("Phong Goi Y", 4, RoundCount: 3, InitialHintCount: initialHintCount),
+            host,
+            "conn-1");
+
+        Assert.Equal(initialHintCount, created.InitialHintCount);
+        Assert.Equal(initialHintCount, manager.GetRoom(created.RoomId)!.InitialHintCount);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(4)]
+    public void CreateRoom_InvalidInitialHintCount_ThrowsArgumentOutOfRange(int invalidHintCount)
+    {
+        var manager = new RoomManager();
+        var host = CreatePlayer("Host");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            manager.CreateRoom(new CreateRoomRequest("Phong Loi", 4, InitialHintCount: invalidHintCount), host, "conn-1"));
+    }
 }

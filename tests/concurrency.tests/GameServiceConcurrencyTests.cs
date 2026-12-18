@@ -12,7 +12,8 @@ public sealed class GameServiceConcurrencyTests
 
 	private static (Guid RoomId, List<PlayerIdentity> Players) CreateRoomWithPlayers(
 		FakeRoomService roomService,
-		int playerCount = 3)
+		int playerCount = 3,
+		int initialHintCount = 0)
 	{
 		var roomId = Guid.NewGuid();
 		var players = Enumerable.Range(1, playerCount)
@@ -25,7 +26,8 @@ public sealed class GameServiceConcurrencyTests
 			HostId: players[0].UserId,
 			MaxPlayers: playerCount,
 			Players: players.Select(p => new RoomPlayer(p.UserId, p.Username)).ToList(),
-			IsPlaying: false);
+			IsPlaying: false,
+			InitialHintCount: initialHintCount);
 
 		roomService.SeedRoom(snapshot);
 		return (roomId, players);
@@ -327,6 +329,151 @@ public sealed class GameServiceConcurrencyTests
 
 		// Assert: Không có bất kỳ RoundEnded nào nổ sau khi DisposeAsync
 		Assert.Empty(notifier.RoundEndedEvents);
+	}
+
+	[Fact]
+	public async Task ProgressiveHints_RevealsOneLetterEvery20SecondsUpToMaxThreeAndStops()
+	{
+		var fakeTime = new FakeTimeProvider();
+		await using var timer = new RoundTimer(fakeTime);
+		using var sync = new GameSynchronizer();
+
+		var roomService = new FakeRoomService();
+		var notifier = new FakeGameNotifier();
+		var publisher = new FakeMatchEventPublisher();
+		var sut = new GameService(
+			roomService, notifier, publisher, timer, sync,
+			roundDuration: TimeSpan.FromSeconds(100),
+			timeProvider: fakeTime,
+			wordPicker: _ => "ELEPHANT");
+
+		var (roomId, players) = CreateRoomWithPlayers(roomService, playerCount: 3, initialHintCount: 1);
+		await sut.StartGameAsync(roomId, players[0].UserId);
+
+		var initialMask = notifier.RoundStartedEvents.Single().HintMask;
+		Assert.Equal(1, CountRevealedLetters(initialMask));
+		Assert.Empty(notifier.HintUpdatedEvents);
+
+		// At 20s -> 2 revealed letters
+		fakeTime.Advance(TimeSpan.FromSeconds(20));
+		await WaitUntilAsync(() => notifier.HintUpdatedEvents.Count == 1);
+		var maskAt20 = notifier.HintUpdatedEvents.Single().HintMask;
+		Assert.Equal(2, CountRevealedLetters(maskAt20));
+		AssertPreservesRevealed(initialMask, maskAt20);
+
+		// At 40s -> 3 revealed letters (hits cap of 3)
+		fakeTime.Advance(TimeSpan.FromSeconds(20));
+		await WaitUntilAsync(() => notifier.HintUpdatedEvents.Count == 2);
+		var maskAt40 = notifier.HintUpdatedEvents
+			.OrderBy(e => CountRevealedLetters(e.HintMask))
+			.Last().HintMask;
+		Assert.Equal(3, CountRevealedLetters(maskAt40));
+		AssertPreservesRevealed(maskAt20, maskAt40);
+
+		// At 60s and 80s -> still capped at 3, no further HintUpdated notifications
+		fakeTime.Advance(TimeSpan.FromSeconds(40));
+		await Task.Delay(30);
+		Assert.Equal(2, notifier.HintUpdatedEvents.Count);
+	}
+
+	[Fact]
+	public async Task ProgressiveHints_ShortWordsRespectCapsAndEarlyRoundEndCancelsPendingHints()
+	{
+		var fakeTime = new FakeTimeProvider();
+		await using var timer = new RoundTimer(fakeTime);
+		using var sync = new GameSynchronizer();
+
+		var roomService = new FakeRoomService();
+		var notifier = new FakeGameNotifier();
+		var publisher = new FakeMatchEventPublisher();
+		var sut = new GameService(
+			roomService, notifier, publisher, timer, sync,
+			roundDuration: TimeSpan.FromSeconds(80),
+			timeProvider: fakeTime,
+			wordPicker: round => round switch { 1 => "CAT", 2 => "OK", _ => "A" });
+
+		var (roomId, players) = CreateRoomWithPlayers(roomService, playerCount: 3, initialHintCount: 0);
+		await sut.StartGameAsync(roomId, players[0].UserId);
+
+		// Round 1 ("CAT", length 3 -> max 2/3): 0 at start, 1 at 20s, 2 at 40s, no 3rd at 60s
+		Assert.Equal(0, CountRevealedLetters(notifier.RoundStartedEvents.Single(r => r.RoundNumber == 1).HintMask));
+
+		fakeTime.Advance(TimeSpan.FromSeconds(20));
+		await WaitUntilAsync(() => notifier.HintUpdatedEvents.Count(h => h.RoundNumber == 1) == 1);
+		Assert.Equal(1, CountRevealedLetters(notifier.HintUpdatedEvents.Single(h => h.RoundNumber == 1).HintMask));
+
+		fakeTime.Advance(TimeSpan.FromSeconds(20));
+		await WaitUntilAsync(() => notifier.HintUpdatedEvents.Count(h => h.RoundNumber == 1) == 2);
+		Assert.Equal(2, notifier.HintUpdatedEvents.Where(h => h.RoundNumber == 1).Max(h => CountRevealedLetters(h.HintMask)));
+
+		fakeTime.Advance(TimeSpan.FromSeconds(20));
+		await Task.Delay(30);
+		Assert.Equal(2, notifier.HintUpdatedEvents.Count(h => h.RoundNumber == 1));
+
+		// End Round 1 early by guesses -> Round 2 ("OK", length 2 -> max 1/2)
+		var r1Drawer = notifier.AssignedDrawers[(roomId, 1)];
+		foreach (var g in players.Where(p => p.UserId != r1Drawer))
+			await sut.SubmitGuessAsync(roomId, g.UserId, "CAT");
+
+		Assert.Equal(0, CountRevealedLetters(notifier.RoundStartedEvents.Single(r => r.RoundNumber == 2).HintMask));
+		fakeTime.Advance(TimeSpan.FromSeconds(20));
+		await WaitUntilAsync(() => notifier.HintUpdatedEvents.Count(h => h.RoundNumber == 2) == 1);
+		Assert.Equal(1, CountRevealedLetters(notifier.HintUpdatedEvents.Single(h => h.RoundNumber == 2).HintMask));
+
+		// 40s in Round 2 -> still capped at 1/2
+		fakeTime.Advance(TimeSpan.FromSeconds(20));
+		await Task.Delay(30);
+		Assert.Equal(1, notifier.HintUpdatedEvents.Count(h => h.RoundNumber == 2));
+
+		// End Round 2 -> Round 3 ("A", length 1 -> max 0/1)
+		var r2Drawer = notifier.AssignedDrawers[(roomId, 2)];
+		foreach (var g in players.Where(p => p.UserId != r2Drawer))
+			await sut.SubmitGuessAsync(roomId, g.UserId, "OK");
+
+		Assert.Equal("_", notifier.RoundStartedEvents.Single(r => r.RoundNumber == 3).HintMask);
+		fakeTime.Advance(TimeSpan.FromSeconds(40));
+		await Task.Delay(30);
+		Assert.DoesNotContain(notifier.HintUpdatedEvents, h => h.RoundNumber == 3);
+	}
+
+	[Fact]
+	public async Task RoundTimer_ConcurrentStartAndCancelWithHints_DoesNotThrowObjectDisposed()
+	{
+		var fakeTime = new FakeTimeProvider();
+		await using var timer = new RoundTimer(fakeTime);
+		var roomId = Guid.NewGuid();
+
+		var workers = Enumerable.Range(0, 8).Select(worker => Task.Run(() =>
+		{
+			for (var i = 1; i <= 50; i++)
+			{
+				timer.StartRoundTimer(
+					roomId,
+					i,
+					TimeSpan.FromSeconds(60),
+					(_, _, _) => Task.CompletedTask,
+					TimeSpan.FromSeconds(20),
+					(_, _, _) => Task.CompletedTask);
+				if ((i + worker) % 2 == 0)
+					timer.CancelRoomTimer(roomId);
+			}
+		})).ToArray();
+
+		await Task.WhenAll(workers);
+		timer.CancelRoomTimer(roomId);
+	}
+
+	private static int CountRevealedLetters(string hintMask)
+		=> hintMask.Count(c => !char.IsWhiteSpace(c) && c != '_');
+
+	private static void AssertPreservesRevealed(string earlierMask, string laterMask)
+	{
+		Assert.Equal(earlierMask.Length, laterMask.Length);
+		for (var i = 0; i < earlierMask.Length; i++)
+		{
+			if (!char.IsWhiteSpace(earlierMask[i]) && earlierMask[i] != '_')
+				Assert.Equal(earlierMask[i], laterMask[i]);
+		}
 	}
 
 	private static async Task WaitUntilAsync(Func<bool> predicate, int timeoutMs = 2000)

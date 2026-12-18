@@ -33,6 +33,7 @@ internal sealed class GameConnection : IAsyncDisposable
         Listen<GameStartedNotification>("GameStarted");
         Listen<RoundStartedNotification>("RoundStarted");
         Listen<SecretWordAssignedNotification>("SecretWordAssigned");
+        Listen<HintUpdatedNotification>("HintUpdated");
         Listen<CanvasActionApplied>("CanvasActionApplied");
         Listen<GuessReceivedNotification>("GuessReceived");
         Listen<RoomChatMessage>("RoomChatReceived");

@@ -26,11 +26,23 @@ public sealed class RoomManager : IRoomService
 
         if (request.MaxPlayers is < 2 or > RoomRules.MaximumPlayers)
             throw new ArgumentOutOfRangeException(nameof(request), "Số người chơi tối đa phải từ 2 đến 12.");
-        if (request.RoundCount is < 1 or > RoomRules.MaximumRounds)
-            throw new ArgumentOutOfRangeException(nameof(request), "Số vòng phải từ 1 đến 10.");
+        if (request.RoundCount is < RoomRules.MinimumRounds or > RoomRules.MaximumRounds)
+            throw new ArgumentOutOfRangeException(nameof(request), "Số vòng phải từ 3 đến 10.");
+        if (request.InitialHintCount is < RoomRules.MinimumInitialHints or > RoomRules.MaximumHints)
+            throw new ArgumentOutOfRangeException(nameof(request), "Số chữ cái gợi ý ban đầu phải từ 0 đến 3.");
+
+        if (!Enum.IsDefined(request.WordLanguage))
+            throw new ArgumentOutOfRangeException(nameof(request), "Ngôn ngữ từ không hợp lệ.");
 
         var roomId = Guid.NewGuid();
-        var room = new Room(roomId, request.Name.Trim(), player.UserId, request.MaxPlayers, request.RoundCount);
+        var room = new Room(
+            roomId,
+            request.Name.Trim(),
+            player.UserId,
+            request.MaxPlayers,
+            request.RoundCount,
+            request.InitialHintCount,
+            request.WordLanguage);
 
         lock (room.SyncRoot)
         {

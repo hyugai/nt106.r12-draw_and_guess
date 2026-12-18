@@ -29,6 +29,9 @@ public sealed class SignalRGameNotifier(
             : hub.Clients.Client(connectionId).SendAsync("SecretWordAssigned", notification, ct);
     }
 
+    public Task NotifyHintUpdatedAsync(HintUpdatedNotification notification, CancellationToken ct = default)
+        => Room(notification.RoomId).SendAsync("HintUpdated", notification, ct);
+
     public Task NotifyDrawingReceivedAsync(
         Guid roomId, Guid drawerId, DrawingStroke stroke, CancellationToken ct = default)
         => Room(roomId).SendAsync("DrawingReceived", new { RoomId = roomId, DrawerId = drawerId, Stroke = stroke }, ct);

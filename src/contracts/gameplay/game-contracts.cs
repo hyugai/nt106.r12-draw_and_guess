@@ -99,6 +99,12 @@ public sealed record SecretWordAssignedNotification(
     string SecretWord
 );
 
+public sealed record HintUpdatedNotification(
+    Guid RoomId,
+    int RoundNumber,
+    string HintMask
+);
+
 public sealed record GuessReceivedNotification(
     Guid RoomId,
     Guid SenderId,
@@ -127,6 +133,10 @@ public interface IGameNotifier
     Task NotifySecretWordAssignedAsync(
         Guid drawerId,
         SecretWordAssignedNotification notification,
+        CancellationToken ct = default);
+
+    Task NotifyHintUpdatedAsync(
+        HintUpdatedNotification notification,
         CancellationToken ct = default);
 
     Task NotifyDrawingReceivedAsync(

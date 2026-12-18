@@ -20,6 +20,18 @@ public sealed class GameplayServiceTests
 
     private static (IGameService Service, FakeRoomService Rooms, FakeGameNotifier Notifier, FakeMatchEventPublisher Publisher)
         CreateSut(int? roundCount, params RoomPlayer[] players)
+        => CreateSut(roundCount, initialHintCount: 0, players);
+
+    private static (IGameService Service, FakeRoomService Rooms, FakeGameNotifier Notifier, FakeMatchEventPublisher Publisher)
+        CreateSut(int? roundCount, int initialHintCount, params RoomPlayer[] players)
+        => CreateSut(roundCount, initialHintCount, WordLanguage.English, players);
+
+    private static (IGameService Service, FakeRoomService Rooms, FakeGameNotifier Notifier, FakeMatchEventPublisher Publisher)
+        CreateSut(int? roundCount, int initialHintCount, WordLanguage wordLanguage, params RoomPlayer[] players)
+        => CreateSut(roundCount, initialHintCount, wordLanguage, wordPicker: null, players);
+
+    private static (IGameService Service, FakeRoomService Rooms, FakeGameNotifier Notifier, FakeMatchEventPublisher Publisher)
+        CreateSut(int? roundCount, int initialHintCount, WordLanguage wordLanguage, Func<int, string>? wordPicker, params RoomPlayer[] players)
     {
         var rooms = new FakeRoomService(new RoomSnapshot(
             RoomId,
@@ -28,7 +40,9 @@ public sealed class GameplayServiceTests
             8,
             players,
             IsPlaying: false,
-            RoundCount: roundCount));
+            RoundCount: roundCount,
+            InitialHintCount: initialHintCount,
+            WordLanguage: wordLanguage));
         var notifier = new FakeGameNotifier();
         var publisher = new FakeMatchEventPublisher();
 
@@ -36,6 +50,16 @@ public sealed class GameplayServiceTests
         services.AddSingleton<IRoomService>(rooms);
         services.AddSingleton<IGameNotifier>(notifier);
         services.AddSingleton<IMatchEventPublisher>(publisher);
+        if (wordPicker is not null)
+        {
+            services.AddSingleton<IGameService>(sp => new gameplay.implementation.GameService(
+                sp.GetRequiredService<IRoomService>(),
+                sp.GetRequiredService<IGameNotifier>(),
+                sp.GetRequiredService<IMatchEventPublisher>(),
+                sp.GetRequiredService<gameplay.implementation.IRoundTimer>(),
+                sp.GetRequiredService<gameplay.implementation.IGameSynchronizer>(),
+                wordPicker: wordPicker));
+        }
         services.AddGameplayModule();
 
         var provider = services.BuildServiceProvider();
@@ -51,6 +75,19 @@ public sealed class GameplayServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => sut.StartGameAsync(RoomId, Host.UserId));
         Assert.False(rooms.GetRoom(RoomId)!.IsPlaying);
+    }
+
+    [Fact]
+    public async Task StartGameAsync_VietnameseWordLanguage_PicksVietnameseWordAndAcceptsLowercaseGuess()
+    {
+        var (sut, _, notifier, _) = CreateSut(null, 0, WordLanguage.Vietnamese, Host, Player2, Player3);
+
+        await sut.StartGameAsync(RoomId, Host.UserId);
+
+        var secret = notifier.SecretWords.Single().Payload.SecretWord;
+        Assert.Contains(secret, gameplay.implementation.WordBank.GetWords(WordLanguage.Vietnamese));
+        await sut.SubmitRoundGuessAsync(RoomId, Player2.UserId, notifier.GameStarted[0].MatchId, 1, secret.ToLowerInvariant());
+        Assert.True(notifier.Guesses.Single().IsCorrect);
     }
 
     [Fact]
@@ -316,6 +353,144 @@ public sealed class GameplayServiceTests
         Assert.Equal(notifier.GameOver.Count, publisher.Events.Count);
     }
 
+    [Theory]
+    [InlineData("", 0)]
+    [InlineData("A", 0)]
+    [InlineData("OK", 1)]
+    [InlineData("CAT", 2)]
+    [InlineData("TREE", 3)]
+    [InlineData("APPLE", 3)]
+    [InlineData("ICE CREAM", 3)]
+    public void RoundEngine_CalculateMaxRevealedHints_FollowsShortWordAndMaxThreeRules(string word, int expectedMax)
+    {
+        Assert.Equal(expectedMax, gameplay.implementation.RoundEngine.CalculateMaxRevealedHints(word));
+    }
+
+    [Theory]
+    [InlineData("A", 3, 0)]
+    [InlineData("OK", 3, 1)]
+    [InlineData("CAT", 3, 2)]
+    [InlineData("TREE", 3, 3)]
+    public void RoomMatchState_ShortWordsCapInitialHintsAndBlockFurtherReveals(string word, int initialHintCount, int expectedRevealed)
+    {
+        var state = new gameplay.implementation.RoomMatchState(
+            RoomId,
+            [Host, Player2, Player3],
+            roundCount: 1,
+            initialHintCount: initialHintCount,
+            wordPicker: _ => word);
+
+        Assert.Equal(expectedRevealed, state.HintMask.Count(c => !char.IsWhiteSpace(c) && c != '_'));
+        Assert.False(state.HasMoreHintsToReveal);
+        Assert.False(state.TryRevealNextHint());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task StartGameAsync_RevealsConfiguredInitialHintCount(int initialHintCount)
+    {
+        var (sut, _, notifier, _) = CreateSut(roundCount: 1, initialHintCount: initialHintCount, WordLanguage.English, _ => "ELEPHANT", Host, Player2, Player3);
+
+        await sut.StartGameAsync(RoomId, Host.UserId);
+
+        var round = Assert.Single(notifier.RoundStarted);
+        var revealedCount = round.HintMask.Count(c => !char.IsWhiteSpace(c) && c != '_');
+        Assert.Equal(initialHintCount, revealedCount);
+    }
+
+    [Fact]
+    public async Task HandleHintTickAsync_RevealsUpToThreeLettersAndIgnoresStaleRound()
+    {
+        var (sut, _, notifier, _) = CreateSut(roundCount: 2, initialHintCount: 1, WordLanguage.English, _ => "ELEPHANT", Host, Player2, Player3);
+        await sut.StartGameAsync(RoomId, Host.UserId);
+
+        var internalService = Assert.IsAssignableFrom<gameplay.implementation.GameService>(sut);
+        var matchId = notifier.GameStarted.Single().MatchId;
+
+        // Stale round number is ignored
+        await internalService.HandleHintTickAsync(RoomId, matchId, roundNumber: 99);
+        Assert.Empty(notifier.HintUpdates);
+
+        // First tick: 1 -> 2 revealed
+        await internalService.HandleHintTickAsync(RoomId, matchId, roundNumber: 1);
+        Assert.Single(notifier.HintUpdates);
+        Assert.Equal(2, notifier.HintUpdates[0].HintMask.Count(c => !char.IsWhiteSpace(c) && c != '_'));
+
+        // Second tick: 2 -> 3 revealed (cap)
+        await internalService.HandleHintTickAsync(RoomId, matchId, roundNumber: 1);
+        Assert.Equal(2, notifier.HintUpdates.Count);
+        Assert.Equal(3, notifier.HintUpdates[1].HintMask.Count(c => !char.IsWhiteSpace(c) && c != '_'));
+
+        // Third tick: already at max 3 -> no further notification
+        await internalService.HandleHintTickAsync(RoomId, matchId, roundNumber: 1);
+        Assert.Equal(2, notifier.HintUpdates.Count);
+    }
+
+    [Theory]
+    [InlineData(WordLanguage.English)]
+    [InlineData(WordLanguage.Vietnamese)]
+    public void WordBank_LoadsUniqueNormalizedWords(WordLanguage language)
+    {
+        var words = gameplay.implementation.WordBank.GetWords(language);
+
+        Assert.True(words.Count >= 500, $"Expected >= 500 words for {language}, got {words.Count}.");
+        Assert.Equal(words.Count, words.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(words, word =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(word));
+            Assert.Equal(word.Normalize(System.Text.NormalizationForm.FormC).Trim().ToUpperInvariant(), word);
+            Assert.False(word.Contains(' '), $"Expected single-word noun for {language}, got '{word}'.");
+            Assert.True(word.Length is >= 2 and <= 9, $"Expected length 2..9 for {language}, got '{word}' ({word.Length}).");
+        });
+    }
+
+    [Theory]
+    [InlineData(WordLanguage.English)]
+    [InlineData(WordLanguage.Vietnamese)]
+    public void WordBank_PickWord_DoesNotRepeatWithinUsedSet(WordLanguage language)
+    {
+        var usedWords = new HashSet<string>(StringComparer.Ordinal);
+        var picked = new List<string>(500);
+
+        for (var i = 0; i < 500; i++)
+            picked.Add(gameplay.implementation.WordBank.PickWord(language, usedWords));
+
+        Assert.Equal(500, picked.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(500, usedWords.Count);
+    }
+
+    [Fact]
+    public void WordBank_EnglishAndVietnamese_HaveZeroOverlap()
+    {
+        var en = gameplay.implementation.WordBank.GetWords(WordLanguage.English);
+        var vi = gameplay.implementation.WordBank.GetWords(WordLanguage.Vietnamese);
+        var overlap = en.Intersect(vi, StringComparer.Ordinal).ToArray();
+        Assert.Empty(overlap);
+    }
+
+    [Theory]
+    [InlineData(WordLanguage.English)]
+    [InlineData(WordLanguage.Vietnamese)]
+    public void RoomMatchState_DoesNotRepeatWordsAcrossRoundsInSameMatch(WordLanguage language)
+    {
+        const int rounds = 25;
+        var state = new gameplay.implementation.RoomMatchState(
+            RoomId,
+            [Host, Player2, Player3],
+            roundCount: rounds,
+            wordLanguage: language);
+
+        var pickedWords = new List<string>(rounds) { state.SecretWord };
+        while (state.TryAdvanceOrComplete(out _, out _))
+            pickedWords.Add(state.SecretWord);
+
+        Assert.Equal(rounds, pickedWords.Count);
+        Assert.Equal(rounds, pickedWords.Distinct(StringComparer.Ordinal).Count());
+    }
+
     private sealed class FakeRoomService(RoomSnapshot snapshot) : IRoomService
     {
         private RoomSnapshot room = snapshot;
@@ -358,6 +533,7 @@ public sealed class GameplayServiceTests
         public List<GameStartedNotification> GameStarted { get; } = [];
         public List<RoundStartedNotification> RoundStarted { get; } = [];
         public List<(Guid DrawerId, SecretWordAssignedNotification Payload)> SecretWords { get; } = [];
+        public List<HintUpdatedNotification> HintUpdates { get; } = [];
         public List<(Guid RoomId, Guid DrawerId, DrawingStroke Stroke)> Drawings { get; } = [];
         public List<GuessReceivedNotification> Guesses { get; } = [];
         public List<(Guid RoomId, IReadOnlyList<PlayerScore> Scores)> ScoreUpdates { get; } = [];
@@ -394,6 +570,12 @@ public sealed class GameplayServiceTests
         public Task NotifySecretWordAssignedAsync(Guid drawerId, SecretWordAssignedNotification notification, CancellationToken ct = default)
         {
             SecretWords.Add((drawerId, notification));
+            return Task.CompletedTask;
+        }
+
+        public Task NotifyHintUpdatedAsync(HintUpdatedNotification notification, CancellationToken ct = default)
+        {
+            HintUpdates.Add(notification);
             return Task.CompletedTask;
         }
 

@@ -16,7 +16,7 @@ internal sealed class CreateRoomDialog : Form
         Icon = ThemePalette.AppIcon;
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        ClientSize = new Size(440, 290);
+        ClientSize = new Size(440, 380);
         MaximizeBox = MinimizeBox = false;
         BackColor = ThemePalette.Bg;
         Padding = new Padding(14);
@@ -58,9 +58,20 @@ internal sealed class CreateRoomDialog : Form
         var rounds = new ComboBox { Dock = DockStyle.Fill };
         ThemePalette.StyleOwnerDrawComboBox(rounds);
         rounds.Items.Add("Mỗi người vẽ một vòng");
-        foreach (var count in Enumerable.Range(1, RoomRules.MaximumRounds))
+        foreach (var count in Enumerable.Range(RoomRules.MinimumRounds, RoomRules.MaximumRounds - RoomRules.MinimumRounds + 1))
             rounds.Items.Add(count);
         rounds.SelectedIndex = 0;
+
+        var hints = new ComboBox { Dock = DockStyle.Fill };
+        ThemePalette.StyleOwnerDrawComboBox(hints);
+        for (var count = RoomRules.MinimumInitialHints; count <= RoomRules.MaximumHints; count++)
+            hints.Items.Add(count == 0 ? "0 chữ cái (không hiện lúc đầu)" : $"{count} chữ cái");
+        hints.SelectedIndex = 0;
+
+        var language = new ComboBox { Dock = DockStyle.Fill };
+        ThemePalette.StyleOwnerDrawComboBox(language);
+        language.Items.AddRange(["Tiếng Anh", "Tiếng Việt"]);
+        language.SelectedIndex = 0;
 
         var create = ThemePalette.CreatePrimaryButton("Tạo phòng", 128);
         var cancel = ThemePalette.CreateSecondaryButton("Hủy", 96);
@@ -79,7 +90,7 @@ internal sealed class CreateRoomDialog : Form
         var layout = new TableLayoutPanel
         {
             ColumnCount = 2,
-            RowCount = 3,
+            RowCount = 5,
             Dock = DockStyle.Fill,
             BackColor = Color.Transparent,
             Padding = new Padding(0, 8, 0, 4)
@@ -89,6 +100,8 @@ internal sealed class CreateRoomDialog : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
 
         layout.Controls.Add(MakeFieldLabel("Tên phòng"), 0, 0);
         layout.Controls.Add(name, 1, 0);
@@ -96,6 +109,10 @@ internal sealed class CreateRoomDialog : Form
         layout.Controls.Add(capacity, 1, 1);
         layout.Controls.Add(MakeFieldLabel("Số vòng"), 0, 2);
         layout.Controls.Add(rounds, 1, 2);
+        layout.Controls.Add(MakeFieldLabel("Gợi ý ban đầu"), 0, 3);
+        layout.Controls.Add(hints, 1, 3);
+        layout.Controls.Add(MakeFieldLabel("Ngôn ngữ từ"), 0, 4);
+        layout.Controls.Add(language, 1, 4);
 
         card.Controls.Add(layout);
         card.Controls.Add(actions);
@@ -115,7 +132,13 @@ internal sealed class CreateRoomDialog : Form
                 return;
             }
 
-            Request = new CreateRoomRequest(roomName.Trim(), (int)capacity.Value, rounds.SelectedItem as int?);
+            var selectedLanguage = language.SelectedIndex == 1 ? WordLanguage.Vietnamese : WordLanguage.English;
+            Request = new CreateRoomRequest(
+                roomName.Trim(),
+                (int)capacity.Value,
+                rounds.SelectedItem as int?,
+                RoomRules.MinimumInitialHints + Math.Max(0, hints.SelectedIndex),
+                selectedLanguage);
             DialogResult = DialogResult.OK;
         };
     }

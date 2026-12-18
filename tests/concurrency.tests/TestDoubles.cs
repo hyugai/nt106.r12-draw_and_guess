@@ -49,6 +49,7 @@ internal sealed class FakeGameNotifier : IGameNotifier
 	public ConcurrentQueue<string> EventLog { get; } = new();
 	public ConcurrentBag<GameStartedNotification> GameStartedEvents { get; } = [];
 	public ConcurrentBag<RoundStartedNotification> RoundStartedEvents { get; } = [];
+	public ConcurrentBag<HintUpdatedNotification> HintUpdatedEvents { get; } = [];
 	public ConcurrentBag<RoundEndedNotification> RoundEndedEvents { get; } = [];
 	public ConcurrentBag<GuessReceivedNotification> GuessEvents { get; } = [];
 	public ConcurrentQueue<(Guid RoomId, IReadOnlyList<PlayerScore> Scores)> ScoreEvents { get; } = new();
@@ -85,6 +86,13 @@ internal sealed class FakeGameNotifier : IGameNotifier
 		AssignedSecretWords[(notification.RoomId, notification.RoundNumber)] = notification.SecretWord;
 		AssignedDrawers[(notification.RoomId, notification.RoundNumber)] = drawerId;
 		EventLog.Enqueue($"SecretWordAssigned:{notification.RoomId}:R{notification.RoundNumber}:{drawerId}");
+		return Task.CompletedTask;
+	}
+
+	public Task NotifyHintUpdatedAsync(HintUpdatedNotification notification, CancellationToken ct = default)
+	{
+		EventLog.Enqueue($"HintUpdated:{notification.RoomId}:R{notification.RoundNumber}:{notification.HintMask}");
+		HintUpdatedEvents.Add(notification);
 		return Task.CompletedTask;
 	}
 

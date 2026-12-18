@@ -46,6 +46,7 @@ public partial class FormRoom : Form
         lblRoomCode.Text = roomIdDisplay;
         lblRoomCode.Cursor = Cursors.Hand;
         new ToolTip().SetToolTip(lblRoomCode, $"ID phòng: {fullRoomId}\nBấm để sao chép");
+        new ToolTip().SetToolTip(lblPlayers, room.Name);
         lblRoomCode.Click += async (_, _) =>
         {
             Clipboard.SetText(fullRoomId);
@@ -157,6 +158,10 @@ public partial class FormRoom : Form
                 secret.RoundNumber == _roundNumber && _roundActive && IsDrawer:
                 ucGameBoard.SetState(HintMode.DrawerWord, secret.SecretWord, isDrawer: true);
                 break;
+            case HintUpdatedNotification hint when hint.RoomId == roomId &&
+                hint.RoundNumber == _roundNumber && _roundActive && !IsDrawer:
+                ucGameBoard.SetState(HintMode.GuesserHint, hint.HintMask, isDrawer: false);
+                break;
             case CanvasActionApplied canvas when canvas.RoomId == roomId &&
                 canvas.MatchId == _matchId && canvas.RoundNumber == _roundNumber && _roundActive:
                 ApplyCanvasAction(canvas);
@@ -206,6 +211,7 @@ public partial class FormRoom : Form
     {
         _matchId = null;
         _roundNumber = 0;
+        _totalRounds = 0;
         _room = _room! with { IsPlaying = false };
         ResetBoard();
         UpdatePlayers();
@@ -242,8 +248,10 @@ public partial class FormRoom : Form
         var room = _room;
         ucPlayerList.MaxPlayers = room.MaxPlayers;
         lblPlayers.Text = room.Name;
-        lblRound.Text = _roundNumber > 0 ? $"Vòng {_roundNumber}/{_totalRounds}"
-            : $"Số vòng: {room.RoundCount ?? room.Players.Count}";
+        var totalRounds = _totalRounds > 0 ? _totalRounds : (room.RoundCount ?? room.Players.Count);
+        lblRound.Text = _roundNumber > 0
+            ? $"Vòng {_roundNumber}/{totalRounds}"
+            : $"Số vòng: {totalRounds}";
         btnSettings.Visible = room.HostId == _connection.Session.UserId && _matchId is null;
         avatarUser.ShowCrown = room.HostId == _connection.Session.UserId;
         btnSettings.Enabled = !_starting && _connection.IsConnected &&

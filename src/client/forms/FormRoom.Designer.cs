@@ -107,9 +107,9 @@ partial class FormRoom
         pnlRoomInfo.CornerRadius = 18;
         pnlRoomInfo.DrawShadow = false;
         pnlRoomInfo.FillColor = Color.FromArgb(47, 46, 148);
-        pnlRoomInfo.Location = new Point(252, 11);
+        pnlRoomInfo.Location = new Point(200, 11);
         pnlRoomInfo.Name = "pnlRoomInfo";
-        pnlRoomInfo.Size = new Size(460, 42);
+        pnlRoomInfo.Size = new Size(600, 42);
         pnlRoomInfo.TabIndex = 1;
 
         // 
@@ -118,9 +118,9 @@ partial class FormRoom
         lblRoomCode.BackColor = Color.Transparent;
         lblRoomCode.Font = new Font("Arial", 10F, FontStyle.Bold, GraphicsUnit.Point);
         lblRoomCode.ForeColor = Color.White;
-        lblRoomCode.Location = new Point(14, 6);
+        lblRoomCode.Location = new Point(16, 9);
         lblRoomCode.Name = "lblRoomCode";
-        lblRoomCode.Size = new Size(124, 30);
+        lblRoomCode.Size = new Size(124, 24);
         lblRoomCode.TabIndex = 0;
         lblRoomCode.Text = "Phòng: abc123";
         lblRoomCode.TextAlign = ContentAlignment.MiddleLeft;
@@ -132,12 +132,13 @@ partial class FormRoom
         lblPlayers.BackColor = Color.Transparent;
         lblPlayers.Font = new Font("Arial", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
         lblPlayers.ForeColor = Color.FromArgb(238, 235, 255);
-        lblPlayers.Location = new Point(140, 6);
+        lblPlayers.Location = new Point(144, 9);
         lblPlayers.Name = "lblPlayers";
-        lblPlayers.Size = new Size(130, 30);
+        lblPlayers.Size = new Size(260, 24);
         lblPlayers.TabIndex = 1;
         lblPlayers.Text = "Tên phòng";
         lblPlayers.TextAlign = ContentAlignment.MiddleCenter;
+        lblPlayers.UseMnemonic = false;
 
         // 
         // lblTime
@@ -145,9 +146,9 @@ partial class FormRoom
         lblTime.BackColor = Color.Transparent;
         lblTime.Font = new Font("Arial", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
         lblTime.ForeColor = Color.FromArgb(238, 235, 255);
-        lblTime.Location = new Point(272, 6);
+        lblTime.Location = new Point(408, 9);
         lblTime.Name = "lblTime";
-        lblTime.Size = new Size(76, 30);
+        lblTime.Size = new Size(74, 24);
         lblTime.TabIndex = 2;
         lblTime.Text = "80s";
         lblTime.TextAlign = ContentAlignment.MiddleCenter;
@@ -158,9 +159,9 @@ partial class FormRoom
         lblRound.BackColor = Color.Transparent;
         lblRound.Font = new Font("Arial", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
         lblRound.ForeColor = Color.FromArgb(238, 235, 255);
-        lblRound.Location = new Point(352, 6);
+        lblRound.Location = new Point(486, 9);
         lblRound.Name = "lblRound";
-        lblRound.Size = new Size(96, 30);
+        lblRound.Size = new Size(100, 24);
         lblRound.TabIndex = 3;
         lblRound.Text = "Vòng 1/3";
         lblRound.TextAlign = ContentAlignment.MiddleCenter;

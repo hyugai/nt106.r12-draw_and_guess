@@ -15,15 +15,26 @@ internal sealed class Room
     public Guid HostId { get; private set; }
     public int MaxPlayers { get; }
     public int? RoundCount { get; }
+    public int InitialHintCount { get; }
+    public WordLanguage WordLanguage { get; }
     public bool IsPlaying { get; private set; }
 
-    public Room(Guid roomId, string name, Guid hostId, int maxPlayers, int? roundCount)
+    public Room(
+        Guid roomId,
+        string name,
+        Guid hostId,
+        int maxPlayers,
+        int? roundCount,
+        int initialHintCount = 0,
+        WordLanguage wordLanguage = WordLanguage.English)
     {
         RoomId = roomId;
         Name = name;
         HostId = hostId;
         MaxPlayers = maxPlayers;
         RoundCount = roundCount;
+        InitialHintCount = initialHintCount;
+        WordLanguage = wordLanguage;
     }
 
     public bool IsEmpty => _members.Count == 0;
@@ -91,7 +102,9 @@ internal sealed class Room
             MaxPlayers,
             players,
             IsPlaying,
-            RoundCount
+            RoundCount,
+            InitialHintCount,
+            WordLanguage
         );
     }
 }

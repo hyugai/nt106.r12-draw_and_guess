@@ -5,6 +5,10 @@
 
 
   <ItemGroup>
+    <EmbeddedResource Include="data\words-*.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\contracts\contracts.csproj" />
   </ItemGroup>
 

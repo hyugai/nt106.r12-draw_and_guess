@@ -12,10 +12,14 @@ internal sealed class GameService(
     IRoundTimer timer,
     IGameSynchronizer synchronizer,
     TimeSpan? roundDuration = null,
-    TimeProvider? timeProvider = null) : IGameService
+    TimeProvider? timeProvider = null,
+    TimeSpan? hintInterval = null,
+    Func<int, string>? wordPicker = null) : IGameService
 {
+    public static readonly TimeSpan DefaultHintInterval = TimeSpan.FromSeconds(20);
     private readonly TimeSpan _roundDuration = roundDuration ?? TimeSpan.FromSeconds(60);
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly TimeSpan _hintInterval = hintInterval ?? DefaultHintInterval;
     private readonly ConcurrentDictionary<Guid, RoomMatchState> _matches = new();
 
     public Task StartGameAsync(Guid roomId, Guid callerId, CancellationToken ct = default)
@@ -25,7 +29,13 @@ internal sealed class GameService(
                 throw new InvalidOperationException("A match is already in progress in this room.");
 
             var room = rooms.SetPlayingState(roomId, callerId, isPlaying: true, minimumPlayers: RoomRules.MinimumRoundPlayers);
-            var match = new RoomMatchState(roomId, room.Players, room.RoundCount);
+            var match = new RoomMatchState(
+                roomId,
+                room.Players,
+                room.RoundCount,
+                room.InitialHintCount,
+                wordPicker,
+                room.WordLanguage);
             _matches[roomId] = match;
             try
             {
@@ -166,6 +176,22 @@ internal sealed class GameService(
             return actions;
         }, ct);
 
+    internal Task HandleHintTickAsync(Guid roomId, Guid matchId, int roundNumber, CancellationToken ct = default)
+        => synchronizer.ExecuteRoomActionAsync(roomId, () =>
+        {
+            if (!_matches.TryGetValue(roomId, out var match) ||
+                match.MatchId != matchId || match.RoundNumber != roundNumber)
+            {
+                return [];
+            }
+
+            if (!match.TryRevealNextHint())
+                return [];
+
+            var updated = match.CreateHintUpdatedNotification();
+            return [() => notifier.NotifyHintUpdatedAsync(updated)];
+        }, ct);
+
     private RoomMatchState GetMatch(Guid roomId)
         => _matches.TryGetValue(roomId, out var match)
             ? match
@@ -186,8 +212,15 @@ internal sealed class GameService(
     private void ScheduleTimer(RoomMatchState match)
     {
         match.EndsAtUtc = _timeProvider.GetUtcNow() + _roundDuration;
-        timer.StartRoundTimer(match.RoomId, match.RoundNumber, _roundDuration,
-            (roomId, roundNumber, token) => HandleRoundTimeoutAsync(roomId, match.MatchId, roundNumber, token));
+        timer.StartRoundTimer(
+            match.RoomId,
+            match.RoundNumber,
+            _roundDuration,
+            (roomId, roundNumber, token) => HandleRoundTimeoutAsync(roomId, match.MatchId, roundNumber, token),
+            match.HasMoreHintsToReveal ? _hintInterval : null,
+            match.HasMoreHintsToReveal
+                ? (roomId, roundNumber, token) => HandleHintTickAsync(roomId, match.MatchId, roundNumber, token)
+                : null);
     }
 
     private void AddRoundStartedActions(RoomMatchState match, List<Func<Task>> actions)
