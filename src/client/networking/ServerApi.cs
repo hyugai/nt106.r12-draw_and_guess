@@ -23,13 +23,14 @@ internal sealed class ServerRequestException(string message, HttpStatusCode? sta
 
 internal sealed class ServerApi : IDisposable
 {
+    private const string DefaultServerUrl = "https://draw-and-guess-server-ty96.onrender.com";
     private readonly HttpClient _http;
 
     public ServerApi()
     {
         var configured = Environment.GetEnvironmentVariable("DRAW_GUESS_SERVER_URL");
         if (string.IsNullOrWhiteSpace(configured))
-            configured = "http://localhost:8080";
+            configured = DefaultServerUrl;
 
         if (!Uri.TryCreate(configured.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var address) ||
             address.Scheme is not ("http" or "https") || string.IsNullOrEmpty(address.Host) ||
@@ -37,7 +38,8 @@ internal sealed class ServerApi : IDisposable
             throw new ServerRequestException("DRAW_GUESS_SERVER_URL phải là địa chỉ HTTP hoặc HTTPS hợp lệ.");
 
         BaseAddress = address;
-        _http = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromSeconds(15) };
+        // Render's free tier may take 20-60s to wake from idle on the first request.
+        _http = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromSeconds(60) };
     }
 
     public Uri BaseAddress { get; }

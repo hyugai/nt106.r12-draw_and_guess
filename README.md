@@ -288,7 +288,23 @@ To test the authorized hub, set `DRAW_GUESS_ACCESS_TOKEN` to the token returned 
 
 ### Run the desktop client
 
-On Windows, run `dotnet run --project src/client/client.csproj`. The client defaults to `http://localhost:8080`. Set `DRAW_GUESS_SERVER_URL` to connect to a different server.
+On Windows, run `dotnet run --project src/client/client.csproj`. By default, the client connects to the deployed Render server at `https://draw-and-guess-server-ty96.onrender.com` (no environment variable required). Because Render's free tier sleeps after 15 minutes of inactivity, the first request after idle may take up to ~60 seconds; the client HTTP timeout is set to 60 seconds to accommodate wake-up.
+
+To connect to a local server (or another host), set `DRAW_GUESS_SERVER_URL` before launching the client (and restart the app if it is already running):
+
+**PowerShell:**
+```powershell
+$env:DRAW_GUESS_SERVER_URL = "http://localhost:8080"
+dotnet run --project src/client/client.csproj
+```
+
+**CMD:**
+```cmd
+set DRAW_GUESS_SERVER_URL=http://localhost:8080
+dotnet run --project src\client\client.csproj
+```
+
+*(For a persistent Windows user setting, run `setx DRAW_GUESS_SERVER_URL "http://localhost:8080"` and open a new terminal.)*
 
 Sign in, create or select a room, and share its copyable ID. Each round needs at least three connected players. If a departure brings the room below three, the server cancels the match and returns the remaining players to the room. Use **Lịch sử trận đấu** in the lobby to open completed results.
 
