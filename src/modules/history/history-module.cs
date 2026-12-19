@@ -36,8 +36,19 @@ public static class HistoryModule
             MatchEventPublisher>();
 
         services.AddHostedService<MatchWorker>();
+        services.AddHostedService<HistoryMigrationService>();
         services.AddScoped<IHistoryService, HistoryService>();
 
         return services;
+    }
+
+    // Applies pending History migrations (schema "history").
+    public static async Task MigrateHistoryDatabaseAsync(
+        this IServiceProvider services,
+        CancellationToken ct = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<HistoryDbContext>();
+        await db.Database.MigrateAsync(ct);
     }
 }

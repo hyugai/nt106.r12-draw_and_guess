@@ -14,24 +14,58 @@ internal sealed class MatchWorker(
     ILogger<MatchWorker> logger
 ) : BackgroundService
 {
+    private static readonly TimeSpan ShutdownDrainTimeout = TimeSpan.FromSeconds(10);
+
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        await foreach (var match in
-            channel.Reader.ReadAllAsync(stoppingToken))
+        try
         {
-            try
+            await foreach (var match in
+                channel.Reader.ReadAllAsync(stoppingToken))
             {
-                await PersistWithRetryAsync(match, stoppingToken);
+                await TryPersistAsync(match, stoppingToken);
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Fall through to drain remaining queued events.
+        }
+
+        if (stoppingToken.IsCancellationRequested)
+        {
+            await DrainPendingAsync();
+        }
+    }
+
+    private async Task DrainPendingAsync()
+    {
+        using var drainCts = new CancellationTokenSource(ShutdownDrainTimeout);
+        while (channel.Reader.TryRead(out var match))
+        {
+            if (drainCts.IsCancellationRequested)
             {
+                logger.LogWarning("Shutdown drain timeout reached; remaining match events were not persisted.");
                 break;
             }
-            catch (Exception exception)
-            {
-                logger.LogError(exception, "Failed to persist match {MatchId}", match.MatchId);
-            }
+
+            await TryPersistAsync(match, drainCts.Token);
+        }
+    }
+
+    private async Task TryPersistAsync(MatchCompletedEvent match, CancellationToken ct)
+    {
+        try
+        {
+            await PersistWithRetryAsync(match, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Persistence cancelled for match {MatchId}", match.MatchId);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Failed to persist match {MatchId}", match.MatchId);
         }
     }
 

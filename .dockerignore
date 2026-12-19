@@ -1,7 +1,15 @@
 .git
 .env
 .env.*
+!.env.example
 **/bin
 **/obj
 **/.vs
 tests/
+tools/
+docs/
+plans/
+plan.md
+implementation.md
+README.md
+src/client/

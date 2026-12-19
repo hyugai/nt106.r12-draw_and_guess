@@ -10,8 +10,9 @@ services:
       - "8080:8080"
 
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_HTTP_PORTS: 8080
+      Database__MigrateOnStartup: ${Database__MigrateOnStartup:-true}
 
       ConnectionStrings__Default: >-
         Host=postgres;
@@ -23,6 +24,17 @@ services:
       Jwt__Key: ${JWT_SECRET}
       Jwt__Issuer: DrawGuess.Server
       Jwt__Audience: DrawGuess.Client
+
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q '200 OK' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
     depends_on:
       postgres:
