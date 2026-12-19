@@ -61,7 +61,10 @@ nunit-*.xml
 *.csproj.user
 *.suo
 #
-#/plans/
+/plans/
+plan.md
+implementation.md
+test-users.md
 .env
 .env.*
 !.env.example
