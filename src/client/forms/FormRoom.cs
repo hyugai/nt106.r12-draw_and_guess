@@ -198,6 +198,7 @@ public partial class FormRoom : Form
                 _scores = over.Scores;
                 FinishMatch();
                 ShowStatus("Kết quả: " + string.Join(", ", over.Scores.Select(p => $"{p.Username}: {p.Score}")));
+                ShowGameOverDialog(over.Scores);
                 break;
             case MatchCancelledNotification cancelled when cancelled.RoomId == roomId && cancelled.MatchId == _matchId:
                 _scores = [];
@@ -215,6 +216,15 @@ public partial class FormRoom : Form
         _room = _room! with { IsPlaying = false };
         ResetBoard();
         UpdatePlayers();
+    }
+
+    private void ShowGameOverDialog(IReadOnlyList<PlayerScore> scores)
+    {
+        if (IsDisposed || !Visible || scores.Count == 0 || _connection is null)
+            return;
+
+        using var dialog = new GameOverDialog(scores, _connection.Session.UserId);
+        dialog.ShowDialog(this);
     }
 
     private void ResetBoard()
