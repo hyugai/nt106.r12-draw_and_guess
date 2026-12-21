@@ -28,6 +28,7 @@ partial class UcGameBoard
     private ColorSwatch swPurple = null!;
     private ColorSwatch swPink = null!;
     private ToolButton btnUndo = null!;
+    private ToolButton btnRedo = null!;
     private ToolButton btnClear = null!;
     private DrawingCanvas drawingCanvas = null!;
 
@@ -47,6 +48,7 @@ partial class UcGameBoard
         drawingCanvas = new DrawingCanvas();
         pnlTools = new RoundedPanel();
         btnUndo = new ToolButton();
+        btnRedo = new ToolButton();
         btnClear = new ToolButton();
         swPink = new ColorSwatch();
         swPurple = new ColorSwatch();
@@ -106,6 +108,7 @@ partial class UcGameBoard
         pnlTools.BorderColor = Color.FromArgb(201, 196, 255);
         pnlTools.BorderWidth = 1F;
         pnlTools.Controls.Add(btnClear);
+        pnlTools.Controls.Add(btnRedo);
         pnlTools.Controls.Add(btnUndo);
         pnlTools.Controls.Add(swPink);
         pnlTools.Controls.Add(swPurple);
@@ -137,10 +140,10 @@ partial class UcGameBoard
         tbPen.BackColor = Color.Transparent;
         tbPen.Cursor = Cursors.Hand;
         tbPen.ForeColor = Color.FromArgb(47, 46, 148);
-        tbPen.Location = new Point(5, 8);
+        tbPen.Location = new Point(5, 6);
         tbPen.Name = "tbPen";
         tbPen.Selected = true;
-        tbPen.Size = new Size(30, 28);
+        tbPen.Size = new Size(30, 26);
         tbPen.TabIndex = 0;
         tbPen.Tool = DrawTool.Pen;
 
@@ -150,10 +153,10 @@ partial class UcGameBoard
         tbLine.BackColor = Color.Transparent;
         tbLine.Cursor = Cursors.Hand;
         tbLine.ForeColor = Color.FromArgb(47, 46, 148);
-        tbLine.Location = new Point(5, 37);
+        tbLine.Location = new Point(5, 33);
         tbLine.Name = "tbLine";
         tbLine.Selected = false;
-        tbLine.Size = new Size(30, 28);
+        tbLine.Size = new Size(30, 26);
         tbLine.TabIndex = 1;
         tbLine.Tool = DrawTool.Line;
 
@@ -163,10 +166,10 @@ partial class UcGameBoard
         tbEllipse.BackColor = Color.Transparent;
         tbEllipse.Cursor = Cursors.Hand;
         tbEllipse.ForeColor = Color.FromArgb(47, 46, 148);
-        tbEllipse.Location = new Point(5, 66);
+        tbEllipse.Location = new Point(5, 60);
         tbEllipse.Name = "tbEllipse";
         tbEllipse.Selected = false;
-        tbEllipse.Size = new Size(30, 28);
+        tbEllipse.Size = new Size(30, 26);
         tbEllipse.TabIndex = 2;
         tbEllipse.Tool = DrawTool.Ellipse;
 
@@ -176,10 +179,10 @@ partial class UcGameBoard
         tbRect.BackColor = Color.Transparent;
         tbRect.Cursor = Cursors.Hand;
         tbRect.ForeColor = Color.FromArgb(47, 46, 148);
-        tbRect.Location = new Point(5, 95);
+        tbRect.Location = new Point(5, 87);
         tbRect.Name = "tbRect";
         tbRect.Selected = false;
-        tbRect.Size = new Size(30, 28);
+        tbRect.Size = new Size(30, 26);
         tbRect.TabIndex = 3;
         tbRect.Tool = DrawTool.Rect;
 
@@ -189,10 +192,10 @@ partial class UcGameBoard
         tbFill.BackColor = Color.Transparent;
         tbFill.Cursor = Cursors.Hand;
         tbFill.ForeColor = Color.FromArgb(47, 46, 148);
-        tbFill.Location = new Point(5, 124);
+        tbFill.Location = new Point(5, 114);
         tbFill.Name = "tbFill";
         tbFill.Selected = false;
-        tbFill.Size = new Size(30, 28);
+        tbFill.Size = new Size(30, 26);
         tbFill.TabIndex = 4;
         tbFill.Tool = DrawTool.Fill;
 
@@ -202,10 +205,10 @@ partial class UcGameBoard
         tbEraser.BackColor = Color.Transparent;
         tbEraser.Cursor = Cursors.Hand;
         tbEraser.ForeColor = Color.FromArgb(47, 46, 148);
-        tbEraser.Location = new Point(5, 153);
+        tbEraser.Location = new Point(5, 141);
         tbEraser.Name = "tbEraser";
         tbEraser.Selected = false;
-        tbEraser.Size = new Size(30, 28);
+        tbEraser.Size = new Size(30, 26);
         tbEraser.TabIndex = 5;
         tbEraser.Tool = DrawTool.Eraser;
 
@@ -214,7 +217,7 @@ partial class UcGameBoard
         // 
         swBlack.BackColor = Color.Transparent;
         swBlack.Cursor = Cursors.Hand;
-        swBlack.Location = new Point(10, 189);
+        swBlack.Location = new Point(10, 174);
         swBlack.Name = "swBlack";
         swBlack.Selected = true;
         swBlack.Size = new Size(20, 20);
@@ -226,7 +229,7 @@ partial class UcGameBoard
         // 
         swRed.BackColor = Color.Transparent;
         swRed.Cursor = Cursors.Hand;
-        swRed.Location = new Point(10, 211);
+        swRed.Location = new Point(10, 195);
         swRed.Name = "swRed";
         swRed.Selected = false;
         swRed.Size = new Size(20, 20);
@@ -238,7 +241,7 @@ partial class UcGameBoard
         // 
         swOrange.BackColor = Color.Transparent;
         swOrange.Cursor = Cursors.Hand;
-        swOrange.Location = new Point(10, 233);
+        swOrange.Location = new Point(10, 216);
         swOrange.Name = "swOrange";
         swOrange.Selected = false;
         swOrange.Size = new Size(20, 20);
@@ -250,7 +253,7 @@ partial class UcGameBoard
         // 
         swYellow.BackColor = Color.Transparent;
         swYellow.Cursor = Cursors.Hand;
-        swYellow.Location = new Point(10, 255);
+        swYellow.Location = new Point(10, 237);
         swYellow.Name = "swYellow";
         swYellow.Selected = false;
         swYellow.Size = new Size(20, 20);
@@ -262,7 +265,7 @@ partial class UcGameBoard
         // 
         swGreen.BackColor = Color.Transparent;
         swGreen.Cursor = Cursors.Hand;
-        swGreen.Location = new Point(10, 277);
+        swGreen.Location = new Point(10, 258);
         swGreen.Name = "swGreen";
         swGreen.Selected = false;
         swGreen.Size = new Size(20, 20);
@@ -274,7 +277,7 @@ partial class UcGameBoard
         // 
         swBlue.BackColor = Color.Transparent;
         swBlue.Cursor = Cursors.Hand;
-        swBlue.Location = new Point(10, 299);
+        swBlue.Location = new Point(10, 279);
         swBlue.Name = "swBlue";
         swBlue.Selected = false;
         swBlue.Size = new Size(20, 20);
@@ -286,7 +289,7 @@ partial class UcGameBoard
         // 
         swPurple.BackColor = Color.Transparent;
         swPurple.Cursor = Cursors.Hand;
-        swPurple.Location = new Point(10, 321);
+        swPurple.Location = new Point(10, 300);
         swPurple.Name = "swPurple";
         swPurple.Selected = false;
         swPurple.Size = new Size(20, 20);
@@ -298,7 +301,7 @@ partial class UcGameBoard
         // 
         swPink.BackColor = Color.Transparent;
         swPink.Cursor = Cursors.Hand;
-        swPink.Location = new Point(10, 343);
+        swPink.Location = new Point(10, 321);
         swPink.Name = "swPink";
         swPink.Selected = false;
         swPink.Size = new Size(20, 20);
@@ -311,12 +314,25 @@ partial class UcGameBoard
         btnUndo.BackColor = Color.Transparent;
         btnUndo.Cursor = Cursors.Hand;
         btnUndo.ForeColor = Color.FromArgb(47, 46, 148);
-        btnUndo.Location = new Point(5, 368);
+        btnUndo.Location = new Point(5, 348);
         btnUndo.Name = "btnUndo";
         btnUndo.Selected = false;
-        btnUndo.Size = new Size(30, 28);
+        btnUndo.Size = new Size(30, 26);
         btnUndo.TabIndex = 14;
         btnUndo.Tool = DrawTool.Undo;
+
+        // 
+        // btnRedo
+        // 
+        btnRedo.BackColor = Color.Transparent;
+        btnRedo.Cursor = Cursors.Hand;
+        btnRedo.ForeColor = Color.FromArgb(47, 46, 148);
+        btnRedo.Location = new Point(5, 376);
+        btnRedo.Name = "btnRedo";
+        btnRedo.Selected = false;
+        btnRedo.Size = new Size(30, 26);
+        btnRedo.TabIndex = 15;
+        btnRedo.Tool = DrawTool.Redo;
 
         // 
         // btnClear
@@ -324,11 +340,11 @@ partial class UcGameBoard
         btnClear.BackColor = Color.Transparent;
         btnClear.Cursor = Cursors.Hand;
         btnClear.ForeColor = Color.FromArgb(47, 46, 148);
-        btnClear.Location = new Point(5, 398);
+        btnClear.Location = new Point(5, 404);
         btnClear.Name = "btnClear";
         btnClear.Selected = false;
-        btnClear.Size = new Size(30, 28);
-        btnClear.TabIndex = 15;
+        btnClear.Size = new Size(30, 26);
+        btnClear.TabIndex = 16;
         btnClear.Tool = DrawTool.Clear;
 
         // 

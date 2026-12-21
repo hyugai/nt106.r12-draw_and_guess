@@ -14,6 +14,7 @@ public enum DrawTool
     Fill,
     Eraser,
     Undo,
+    Redo,
     Clear
 }
 
@@ -127,6 +128,12 @@ public class ToolButton : Control
                 g.DrawArc(pen, cx - 5, cy - 3, 11, 10, 210, 210);
                 g.DrawLine(pen, cx - 6, cy - 1, cx - 6, cy - 6);
                 g.DrawLine(pen, cx - 6, cy - 1, cx - 1, cy - 1);
+                break;
+            case DrawTool.Redo:
+                // Mũi tên cong tiến lại bên phải (Redo)
+                g.DrawArc(pen, cx - 6, cy - 3, 11, 10, 120, 210);
+                g.DrawLine(pen, cx + 6, cy - 1, cx + 6, cy - 6);
+                g.DrawLine(pen, cx + 6, cy - 1, cx + 1, cy - 1);
                 break;
             case DrawTool.Clear:
                 g.DrawLine(pen, cx - 6, cy - 5, cx + 6, cy - 5);

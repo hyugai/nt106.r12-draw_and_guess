@@ -62,6 +62,7 @@ public partial class FormRoom : Form
         btnSettings.Click += StartGame;
         ucGameBoard.Canvas.UseServerDrawing = true;
         ucGameBoard.Canvas.StrokeCompleted += SubmitStroke;
+        ucGameBoard.Canvas.RedoRequested += SubmitStroke;
         ucGameBoard.Canvas.ClearRequested += () => SubmitCanvasAction(new(CanvasActionKind.Clear));
         ucGameBoard.Canvas.UndoRequested += () => SubmitCanvasAction(new(CanvasActionKind.Undo));
         chatBox.MessageSubmitted += SubmitGuess;
