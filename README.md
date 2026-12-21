@@ -23,11 +23,11 @@ A real-time multiplayer drawing and guessing game built with **C# / .NET 10**, *
 
 **Prerequisites:** Git, .NET 10 SDK, Docker Engine / Desktop with Compose v2.
 
-1. Clone the repository and switch to the `deployment` branch:
+1. Clone the repository and check out the release tag (or `dev`):
    ```bash
    git clone https://github.com/hyugai/nt106.r12-draw_and_guess.git
    cd nt106.r12-draw_and_guess
-   git switch deployment
+   git checkout v1.0.0
    ```
 
 2. Create a local `.env` file from [`.env.example`](.env.example) and set strong values (`JWT_SECRET` must be at least 32 UTF-8 bytes):
@@ -69,9 +69,18 @@ A real-time multiplayer drawing and guessing game built with **C# / .NET 10**, *
 
 #### Client (Local)
 
-**Prerequisites:** Windows with .NET 10 SDK (WinForms target: `net10.0-windows`).
+**Option 1 — Prebuilt release (recommended, no .NET SDK required):**
+1. Download **`draw-and-guess-client-local-win-x64.zip`** from the [latest GitHub Release](https://github.com/hyugai/nt106.r12-draw_and_guess/releases/latest).
+2. Extract it and run `client.exe` — it defaults to `http://localhost:8080` (no environment variable required on the host PC).
+3. **Connecting from another PC on the same LAN:** allow inbound TCP port `8080` on the host machine's firewall, then set `DRAW_GUESS_SERVER_URL` on each player PC before launching:
+   ```powershell
+   $env:DRAW_GUESS_SERVER_URL = "http://<HOST_LAN_IP>:8080"
+   .\client.exe
+   ```
 
-Because the client defaults to the hosted Render server, set `DRAW_GUESS_SERVER_URL=http://localhost:8080` before launching to connect to your local server (restart the client after changing the variable).
+**Option 2 — Run from source (Windows with .NET 10 SDK):**
+
+Because source builds default to the hosted Render server, set `DRAW_GUESS_SERVER_URL=http://localhost:8080` before launching to connect to your local server (restart the client after changing the variable).
 
 **PowerShell (current terminal):**
 ```powershell
@@ -97,11 +106,12 @@ setx DRAW_GUESS_SERVER_URL "http://localhost:8080"
 
 #### Client (Remote)
 
-**Prerequisites:** Windows with .NET 10 SDK (or .NET 10 Desktop Runtime when running a framework-dependent publish).
+**Option 1 — Prebuilt release (recommended, no .NET SDK required):**
+Download **`draw-and-guess-client-remote-win-x64.zip`** from the [latest GitHub Release](https://github.com/hyugai/nt106.r12-draw_and_guess/releases/latest), extract it, and run `client.exe`. It connects to **`https://draw-and-guess-server-ty96.onrender.com`** by default—**no environment variable is required**.
 
-The WinForms client connects to **`https://draw-and-guess-server-ty96.onrender.com`** by default—**no environment variable is required**.
+**Option 2 — Build and run from source (Windows with .NET 10 SDK):**
 
-**Build and run from source (Windows PowerShell):**
+Source builds also connect to **`https://draw-and-guess-server-ty96.onrender.com`** by default (override at build time with `-p:DefaultServerUrl=http://localhost:8080` or at runtime with `DRAW_GUESS_SERVER_URL`).
 ```powershell
 # Build Release executable -> src\client\bin\Release\net10.0-windows\client.exe
 dotnet build src/client/client.csproj -c Release
@@ -114,6 +124,9 @@ dotnet run --project src/client/client.csproj -c Release
 ```powershell
 # Self-contained (no .NET install required on player PCs)
 dotnet publish src/client/client.csproj -c Release -r win-x64 --self-contained true -o publish/client
+
+# Self-contained local build (defaults to http://localhost:8080)
+dotnet publish src/client/client.csproj -c Release -r win-x64 --self-contained true -p:DefaultServerUrl=http://localhost:8080 -o publish/client-local
 
 # Smaller framework-dependent build (requires .NET 10 Desktop Runtime)
 dotnet publish src/client/client.csproj -c Release -r win-x64 --no-self-contained -o publish/client
