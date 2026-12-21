@@ -19,7 +19,7 @@ public partial class UcGameBoard : UserControl
         Draw___Guess.Theme.FontLoader.ApplyFont(this);
         DoubleBuffered = true;
 
-        _toolButtons = [tbPen, tbLine, tbEllipse, tbRect, tbFill];
+        _toolButtons = [tbPen, tbLine, tbEllipse, tbRect, tbFill, tbEraser];
         _swatches = [swBlack, swRed, swOrange, swYellow, swGreen, swBlue, swPurple, swPink];
 
         foreach (var tb in _toolButtons)
@@ -33,6 +33,12 @@ public partial class UcGameBoard : UserControl
         drawingCanvas.HistoryChanged += UpdateUndoButtonState;
         drawingCanvas.ReadOnlyChanged += UpdateUndoButtonState;
 
+        _toolTip.SetToolTip(tbPen, "Bút vẽ");
+        _toolTip.SetToolTip(tbLine, "Đường thẳng");
+        _toolTip.SetToolTip(tbEllipse, "Hình tròn / elip");
+        _toolTip.SetToolTip(tbRect, "Hình chữ nhật");
+        _toolTip.SetToolTip(tbFill, "Tô màu");
+        _toolTip.SetToolTip(tbEraser, "Tẩy xóa");
         _toolTip.SetToolTip(btnUndo, "Hoàn tác (Ctrl+Z)");
         _toolTip.SetToolTip(btnClear, "Xóa toàn bộ");
         pnlTools.SizeChanged += (_, _) => LayoutActionButtons();

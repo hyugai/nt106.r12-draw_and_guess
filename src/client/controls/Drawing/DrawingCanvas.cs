@@ -21,6 +21,8 @@ public class Stroke
 public class DrawingCanvas : Control
 {
     private static readonly Size LogicalCanvasSize = new(1024, 768);
+    private const float EraserSizeMultiplier = 4f;
+    private static bool IsFreehandTool(DrawTool tool) => tool is DrawTool.Pen or DrawTool.Eraser;
     private readonly List<Stroke> _strokes = new();
     private Stroke? _current;
     private Bitmap? _backingBitmap;
@@ -204,11 +206,11 @@ public class DrawingCanvas : Control
         _current = new Stroke
         {
             Tool = _currentTool,
-            Color = _brushColor,
-            Size = _brushSize,
+            Color = _currentTool == DrawTool.Eraser ? Color.White : _brushColor,
+            Size = _currentTool == DrawTool.Eraser ? Math.Max(_brushSize * EraserSizeMultiplier, 18f) : _brushSize,
             Points = new List<PointF> { norm }
         };
-        if (_currentTool != DrawTool.Pen)
+        if (!IsFreehandTool(_currentTool))
             _current.Points.Add(norm);
 
         Invalidate();
@@ -220,7 +222,7 @@ public class DrawingCanvas : Control
         if (_isReadOnly || _current == null || Width <= 0 || Height <= 0) return;
 
         var norm = Normalize(e.Location);
-        if (_current.Tool == DrawTool.Pen)
+        if (IsFreehandTool(_current.Tool))
         {
             var last = _current.Points[^1];
             float dx = (norm.X - last.X) * Width;
@@ -251,7 +253,7 @@ public class DrawingCanvas : Control
         if (UseServerDrawing)
         {
             var end = Normalize(e.Location);
-            if (completed.Tool == DrawTool.Pen)
+            if (IsFreehandTool(completed.Tool))
             {
                 if (completed.Points[^1] != end)
                     completed.Points.Add(end);
@@ -465,7 +467,7 @@ public class DrawingCanvas : Control
             LineJoin = LineJoin.Round
         };
 
-        if (s.Tool == DrawTool.Pen)
+        if (IsFreehandTool(s.Tool))
         {
             if (s.Points.Count == 1)
             {

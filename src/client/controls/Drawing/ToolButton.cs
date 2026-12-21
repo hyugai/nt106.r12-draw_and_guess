@@ -12,6 +12,7 @@ public enum DrawTool
     Ellipse,
     Rect,
     Fill,
+    Eraser,
     Undo,
     Clear
 }
@@ -105,6 +106,20 @@ public class ToolButton : Control
                     g.FillEllipse(br, cx - 4, cy - 2, 3, 3);
                     g.FillEllipse(br, cx + 1, cy - 3, 3, 3);
                     g.FillEllipse(br, cx, cy + 1, 3, 3);
+                }
+                break;
+            case DrawTool.Eraser:
+                {
+                    PointF[] body =
+                    [
+                        new(cx - 2, cy - 6),
+                        new(cx + 6, cy + 1),
+                        new(cx + 1, cy + 6),
+                        new(cx - 7, cy - 1)
+                    ];
+                    g.DrawPolygon(pen, body);
+                    g.DrawLine(pen, cx - 4.5f, cy - 3.5f, cx + 3.5f, cy + 3.5f);
+                    g.DrawLine(pen, cx - 6, cy + 6, cx + 6, cy + 6);
                 }
                 break;
             case DrawTool.Undo:

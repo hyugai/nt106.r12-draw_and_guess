@@ -10,7 +10,7 @@ internal static class CanvasWire
     {
         var tool = stroke.Tool switch
         {
-            DrawTool.Pen => CanvasTool.Pen,
+            DrawTool.Pen or DrawTool.Eraser => CanvasTool.Pen,
             DrawTool.Line => CanvasTool.Line,
             DrawTool.Rect => CanvasTool.Rectangle,
             DrawTool.Ellipse => CanvasTool.Ellipse,
