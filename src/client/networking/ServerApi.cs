@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text.Json;
 using contracts.auth;
 using contracts.history;
@@ -23,7 +24,11 @@ internal sealed class ServerRequestException(string message, HttpStatusCode? sta
 
 internal sealed class ServerApi : IDisposable
 {
-    private const string DefaultServerUrl = "https://draw-and-guess-server-ty96.onrender.com";
+    private const string FallbackServerUrl = "https://draw-and-guess-server-ty96.onrender.com";
+    private static readonly string DefaultServerUrl = typeof(ServerApi).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(a => a.Key == "DefaultServerUrl" && !string.IsNullOrWhiteSpace(a.Value))
+        ?.Value ?? FallbackServerUrl;
     private readonly HttpClient _http;
 
     public ServerApi()
