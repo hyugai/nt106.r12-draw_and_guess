@@ -26,7 +26,7 @@ internal sealed class GameService(
         => synchronizer.ExecuteRoomActionAsync(roomId, () =>
         {
             if (_matches.ContainsKey(roomId))
-                throw new InvalidOperationException("A match is already in progress in this room.");
+                throw new InvalidOperationException("Phòng đang có trận đấu.");
 
             var room = rooms.SetPlayingState(roomId, callerId, isPlaying: true, minimumPlayers: RoomRules.MinimumRoundPlayers);
             var match = new RoomMatchState(
@@ -58,7 +58,7 @@ internal sealed class GameService(
     {
         ArgumentNullException.ThrowIfNull(stroke);
         if (!IsValidStroke(stroke))
-            throw new ArgumentException("Invalid drawing stroke.", nameof(stroke));
+            throw new ArgumentException("Nét vẽ không hợp lệ.", nameof(stroke));
 
         return synchronizer.ExecuteRoomActionAsync(roomId, () =>
         {
@@ -74,7 +74,7 @@ internal sealed class GameService(
     {
         ArgumentNullException.ThrowIfNull(action);
         if (!IsValidCanvasAction(action))
-            throw new ArgumentException("Invalid canvas action.", nameof(action));
+            throw new ArgumentException("Thao tác vẽ không hợp lệ.", nameof(action));
 
         if (action.Points is { } points)
             action = action with { Points = points.ToArray() };
@@ -100,7 +100,7 @@ internal sealed class GameService(
         (Guid MatchId, int RoundNumber)? expectedRound, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(guess) || guess.Trim().Length > 100)
-            throw new ArgumentException("Guess must be between 1 and 100 characters.", nameof(guess));
+            throw new ArgumentException("Câu đoán phải có từ 1 đến 100 ký tự.", nameof(guess));
 
         return synchronizer.ExecuteRoomActionAsync(roomId, () =>
         {
@@ -109,13 +109,13 @@ internal sealed class GameService(
                 EnsureRound(match, round.MatchId, round.RoundNumber);
 
             if (!match.IsParticipant(callerId))
-                throw new UnauthorizedAccessException("Caller is not a participant in this match.");
+                throw new UnauthorizedAccessException("Bạn không tham gia trận đấu này.");
 
             if (match.CurrentDrawerId == callerId)
-                throw new InvalidOperationException("The current drawer cannot submit a guess.");
+                throw new InvalidOperationException("Người vẽ không được đoán từ.");
 
             if (match.GuessedPlayerIds.Contains(callerId))
-                throw new InvalidOperationException("Player has already guessed the word in this round.");
+                throw new InvalidOperationException("Bạn đã đoán đúng từ của vòng này.");
 
             var player = match.Players.First(p => p.UserId == callerId);
             var correct = RoundEngine.NormalizeGuess(guess) == match.SecretWord;
@@ -195,18 +195,18 @@ internal sealed class GameService(
     private RoomMatchState GetMatch(Guid roomId)
         => _matches.TryGetValue(roomId, out var match)
             ? match
-            : throw new InvalidOperationException("No active match in this room.");
+            : throw new InvalidOperationException("Phòng chưa có trận đấu.");
 
     private static void EnsureRound(RoomMatchState match, Guid matchId, int roundNumber)
     {
         if (match.MatchId != matchId || match.RoundNumber != roundNumber)
-            throw new InvalidOperationException("This round is no longer active.");
+            throw new InvalidOperationException("Vòng này đã kết thúc.");
     }
 
     private static void EnsureDrawer(RoomMatchState match, Guid callerId)
     {
         if (match.CurrentDrawerId != callerId)
-            throw new UnauthorizedAccessException("Only the current drawer can draw.");
+            throw new UnauthorizedAccessException("Chỉ người vẽ của vòng này được vẽ.");
     }
 
     private void ScheduleTimer(RoomMatchState match)

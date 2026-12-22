@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using server.configuration;
@@ -56,7 +57,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 // transport
-builder.Services.AddSignalR();
+builder.Services.AddSignalR(options => options.AddFilter<HubErrorFilter>());
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IGameNotifier, SignalRGameNotifier>();
 

@@ -52,6 +52,7 @@ public partial class PlaceholderTextBox : UserControl
         set
         {
             _placeholderText = value ?? string.Empty;
+            _textBox.AccessibleName = _placeholderText;
             if (_showingPlaceholder)
                 ApplyPlaceholder();
             else if (string.IsNullOrEmpty(_textBox.Text) && !_isFocused)

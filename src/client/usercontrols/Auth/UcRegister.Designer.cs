@@ -173,7 +173,7 @@ partial class UcRegister
         this.txtPassword.Multiline = false;
         this.txtPassword.Name = "txtPassword";
         this.txtPassword.PlaceholderColor = System.Drawing.Color.FromArgb(145, 143, 190);
-        this.txtPassword.PlaceholderText = "Ít nhất 6 ký tự";
+        this.txtPassword.PlaceholderText = "Từ 6 ký tự, có chữ in hoa và số";
         this.txtPassword.Size = new System.Drawing.Size(388, 36);
         this.txtPassword.TabIndex = 6;
         this.txtPassword.TextColor = System.Drawing.Color.FromArgb(42, 42, 122);
