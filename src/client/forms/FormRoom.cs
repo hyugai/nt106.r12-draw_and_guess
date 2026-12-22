@@ -21,6 +21,7 @@ public partial class FormRoom : Form
     private bool _starting;
     private bool _drawing;
     private bool _guessing;
+    private ProfileNameFitter? _profileName;
     private bool _returning;
     private readonly HashSet<Guid> _correctGuesses = [];
     private IReadOnlyList<PlayerScore> _scores = [];
@@ -75,6 +76,8 @@ public partial class FormRoom : Form
         base.OnLoad(e);
         if (_connection is null)
             return;
+        _profileName = new(pnlProfile, lblUsername, btnLeave, btnSettings);
+        FitProfileName();
         WindowState = FormWindowState.Maximized;
         _connection.Notification += OnNotification;
         _clock.Start();
@@ -83,6 +86,16 @@ public partial class FormRoom : Form
         foreach (var message in _pendingNotifications)
             OnNotification(message);
     }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        FitProfileName();
+    }
+
+    // The start button moves left together with the profile panel, but never over the room info.
+    private void FitProfileName() =>
+        _profileName?.Fit(btnSettings.Left + _profileName.ExtraWidth - pnlRoomInfo.Right - 8);
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
