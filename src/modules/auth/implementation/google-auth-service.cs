@@ -55,7 +55,7 @@ internal sealed class GoogleAuthService(
         var user = await FindOrCreateAsync(identity, ct);
         var (token, expiresAt) = tokens.CreateToken(user);
         return GoogleLoginResult.Success(
-            new AuthResult(user.Id, user.Username, token, expiresAt));
+            new AuthResult(user.Id, user.Username, token, expiresAt, user.Email));
     }
 
     // Accounts are matched only by Google's stable subject id. They are never

@@ -19,7 +19,7 @@ Use HTTPS for remote servers. The desktop client permits HTTP for localhost and 
 1. Fetch `GET /api/auth/google/config`. The response is `{"clientId":"<public client ID>"}` when available or `{"clientId":null}` if credentials are missing or the request uses remote HTTP.
 2. Open Google in the system browser with `openid email profile`, state, nonce and an S256 PKCE challenge. The client checks state on its temporary `http://127.0.0.1:<port>/` callback. It stops listening on completion, cancellation or a five-minute timeout.
 3. Send `POST /api/auth/google/login` as JSON with `{"code":"<code>","codeVerifier":"<verifier>","redirectUri":"http://127.0.0.1:5000/","nonce":"<nonce>"}`. Use the actual callback port and fresh values. The server exchanges the code and checks the signed ID token, issuer, audience, lifetime, nonce and subject.
-4. A successful login returns HTTP 200 with `userId`, `username`, `accessToken` and `expiresAt`. The game JWT authorizes history and SignalR. The Google subject maps to one account independently of any matching password-account email.
+4. A successful login returns HTTP 200 with `userId`, `username`, `accessToken`, `expiresAt` and `email` (null when the account has none; only sent to its own user). The game JWT authorizes history and SignalR. The Google subject maps to one account independently of any matching password-account email.
 
 Missing configuration, invalid input, an insecure remote request or rejected credentials yield HTTP 400. A Google connection failure returns 502. The auth routes share the 30-requests-per-minute IP limit and return 429 when exhausted.
 

@@ -11,11 +11,13 @@ public sealed record RegisterRequest(
     string? Email = null
 );
 
+// Email is only ever sent to the account's own user.
 public sealed record AuthResult(
     Guid UserId,
     string Username,
     string AccessToken,
-    DateTimeOffset ExpiresAt
+    DateTimeOffset ExpiresAt,
+    string? Email = null
 );
 
 public enum RegisterError
