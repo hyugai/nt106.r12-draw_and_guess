@@ -12,6 +12,7 @@ public partial class FormHome : Form
     private readonly System.Windows.Forms.Timer _sessionTimer = new() { Interval = 1000 };
     private Draw___Guess.Controls.ProfileNameFitter? _profileName;
     private bool _busy;
+    private string _notice = string.Empty;
     private bool _returning;
 
     public FormHome()
@@ -129,7 +130,7 @@ public partial class FormHome : Form
         {
             ConnectionStatus.Reconnecting => "Đang kết nối lại…",
             ConnectionStatus.Disconnected => "Mất kết nối. Hãy đăng nhập lại.",
-            _ => string.Empty
+            _ => _notice
         };
         CheckSession(this, EventArgs.Empty);
         if (!IsDisposed)
@@ -194,6 +195,7 @@ public partial class FormHome : Form
             return;
 
         _busy = true;
+        _notice = string.Empty;
         lblStatusError.Text = string.Empty;
         UpdateActions();
         RoomSnapshot? room = null;
@@ -213,6 +215,12 @@ public partial class FormHome : Form
             {
                 using var form = new FormRoom(_connection, room, pendingNotifications);
                 ShowDialogMaximized(form);
+                if (form.LostConnection && !IsDisposed)
+                {
+                    _notice = "Bạn đã rời phòng vì mất kết nối.";
+                    if (_connection.IsConnected)
+                        lblStatusError.Text = _notice;
+                }
             }
         }
         catch (Exception exception)

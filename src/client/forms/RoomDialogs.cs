@@ -36,7 +36,7 @@ internal sealed class CreateRoomDialog : Form
         {
             Text = $"Phòng của {username}",
             PlaceholderText = "Nhập tên phòng…",
-            MaxLength = 64,
+            MaxLength = RoomRules.MaximumNameLength,
             FillColor = Color.White,
             BorderColor = ThemePalette.Border,
             TextColor = ThemePalette.Ink,

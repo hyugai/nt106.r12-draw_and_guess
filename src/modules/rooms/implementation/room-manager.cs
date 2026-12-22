@@ -24,6 +24,9 @@ public sealed class RoomManager : IRoomService
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new ArgumentException("Tên phòng không được để trống.", nameof(request));
 
+        if (request.Name.Trim().Length > RoomRules.MaximumNameLength)
+            throw new ArgumentException($"Tên phòng tối đa {RoomRules.MaximumNameLength} ký tự.", nameof(request));
+
         if (request.MaxPlayers is < 2 or > RoomRules.MaximumPlayers)
             throw new ArgumentOutOfRangeException(nameof(request), "Số người chơi tối đa phải từ 2 đến 12.");
         if (request.RoundCount is < RoomRules.MinimumRounds or > RoomRules.MaximumRounds)

@@ -4,6 +4,7 @@ using System.Windows.Forms;
 using contracts.auth;
 using Draw___Guess.Controls;
 using Draw___Guess.Networking;
+using Draw___Guess.Services;
 
 namespace Draw___Guess.Auth;
 
@@ -40,6 +41,13 @@ public partial class UcLogin : UserControl
     {
         base.OnLoad(e);
         if (IsDesign || HostForm is not { } host) return;
+
+        if (RememberedAccount.Default.Load() is { } remembered)
+        {
+            txtUsername.Text = remembered;
+            chkRemember.Checked = true;
+            BeginInvoke(() => txtPassword.Focus());
+        }
 
         btnGoogle.Text = "Đang kiểm tra Google…";
         try
@@ -111,6 +119,7 @@ public partial class UcLogin : UserControl
         try
         {
             var session = await host.Api.LoginAsync(user, pass);
+            RememberedAccount.Default.Save(chkRemember.Checked ? user : null);
             if (!IsDisposed && !host.IsDisposed)
                 await host.CompleteAuthenticationAsync(session);
         }

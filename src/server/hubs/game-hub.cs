@@ -64,6 +64,11 @@ public sealed class GameHub : Hub
             trimmed = trimmed[..200];
 
         var player = GetRoomPlayer(roomId);
+
+        // Free chat would let the drawer or a player who already guessed reveal the word.
+        if (_roomService.GetRoom(roomId) is { IsPlaying: true })
+            throw new HubException("Trận đang diễn ra, chỉ có thể đoán từ.");
+
         await Clients.Group(roomId.ToString()).SendAsync(
             "RoomChatReceived",
             new RoomChatMessage(roomId, player.UserId, player.Username, trimmed),
@@ -73,7 +78,7 @@ public sealed class GameHub : Hub
     public async Task<RoomSnapshot> CreateRoom(CreateRoomRequest request)
     {
         if (_roomService.GetRoomIdForConnection(Context.ConnectionId) is not null)
-            throw new HubException("Leave your current room first.");
+            throw new HubException("Hãy rời phòng hiện tại trước.");
 
         var player = GetCurrentPlayer();
         var snapshot = _roomService.CreateRoom(request, player, Context.ConnectionId);
@@ -87,7 +92,7 @@ public sealed class GameHub : Hub
     public async Task<RoomSnapshot> JoinRoom(Guid roomId)
     {
         if (_roomService.GetRoomIdForConnection(Context.ConnectionId) is { } current && current != roomId)
-            throw new HubException("Leave your current room first.");
+            throw new HubException("Hãy rời phòng hiện tại trước.");
 
         var player = GetCurrentPlayer();
         var previousConnection = _roomService.GetConnectionId(roomId, player.UserId);
@@ -144,7 +149,7 @@ public sealed class GameHub : Hub
     {
         var player = GetCurrentPlayer();
         if (_roomService.GetConnectionId(roomId, player.UserId) != Context.ConnectionId)
-            throw new HubException("You must join the room before playing.");
+            throw new HubException("Bạn chưa ở trong phòng này.");
 
         return player;
     }
