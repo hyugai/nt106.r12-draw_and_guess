@@ -1,4 +1,5 @@
 using auth;
+using auth.implementation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -39,10 +40,18 @@ internal static class TestSettings
     // Builds the real Auth module wiring, as the server does.
     public static ServiceProvider BuildServices(
         string connectionString,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        FakeGoogle? google = null)
     {
+        var settings = Configuration(connectionString);
+        if (google is not null)
+        {
+            settings["Google:ClientId"] = FakeGoogle.ClientId;
+            settings["Google:ClientSecret"] = FakeGoogle.ClientSecret;
+        }
+
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(Configuration(connectionString))
+            .AddInMemoryCollection(settings)
             .Build();
 
         var services = new ServiceCollection();
@@ -51,6 +60,9 @@ internal static class TestSettings
         if (clock is not null)
             services.AddSingleton(clock);
         services.AddAuthModule();
+        if (google is not null)
+            services.AddHttpClient(GoogleTokenClient.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => google);
 
         return services.BuildServiceProvider(validateScopes: true);
     }

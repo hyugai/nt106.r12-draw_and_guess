@@ -61,6 +61,28 @@ internal sealed class ServerApi : IDisposable
             Content = JsonContent.Create(new RegisterRequest(username, password, email))
         });
 
+    /// <summary>Client ID Google của máy chủ; báo lỗi nếu máy chủ chưa bật đăng nhập Google.</summary>
+    public async Task<string> GetGoogleClientIdAsync()
+    {
+        const string unavailable = "Máy chủ chưa bật đăng nhập Google.";
+        try
+        {
+            var config = await SendAsync<GoogleSignInConfig>(
+                new HttpRequestMessage(HttpMethod.Get, "api/auth/google/config")).ConfigureAwait(false);
+            return config.ClientId ?? throw new ServerRequestException(unavailable);
+        }
+        catch (ServerRequestException exception) when (exception.Status == HttpStatusCode.NotFound)
+        {
+            throw new ServerRequestException(unavailable, exception.Status);
+        }
+    }
+
+    public Task<AuthResult> LoginWithGoogleAsync(GoogleLoginRequest login)
+        => SendAsync<AuthResult>(new HttpRequestMessage(HttpMethod.Post, "api/auth/google/login")
+        {
+            Content = JsonContent.Create(login)
+        });
+
     public Task<MatchSummary[]> GetMatchesAsync(AuthResult session, int page, int pageSize)
         => SendAsync<MatchSummary[]>(AuthorizedGet($"api/history/matches?page={page}&pageSize={pageSize}", session));
 
@@ -82,10 +104,14 @@ internal sealed class ServerApi : IDisposable
                 return await response.Content.ReadFromJsonAsync<T>().ConfigureAwait(false)
                     ?? throw new ServerRequestException("Máy chủ trả về dữ liệu trống.");
 
-            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict)
+            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.BadGateway)
             {
-                var message = response.StatusCode == HttpStatusCode.Conflict
-                    ? "Tên tài khoản đã tồn tại." : "Thông tin không hợp lệ.";
+                var message = response.StatusCode switch
+                {
+                    HttpStatusCode.Conflict => "Tên tài khoản đã tồn tại.",
+                    HttpStatusCode.BadGateway => "Máy chủ không thể xử lý yêu cầu. Vui lòng thử lại.",
+                    _ => "Thông tin không hợp lệ."
+                };
                 if (response.Content.Headers.ContentType?.MediaType == "application/problem+json")
                 {
                     var problem = await response.Content.ReadFromJsonAsync<JsonElement>().ConfigureAwait(false);
