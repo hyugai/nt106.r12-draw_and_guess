@@ -54,8 +54,22 @@ public partial class FormHome : Form
         if (_connection is null)
             return;
 
-        _profileName = new(pnlProfile, lblUsername, btnLogout);
-        _profileName.Fit(maxExtraWidth: lblUsername.Width / 2);
+        // The email tells apart Google accounts that share a name.
+        Label? email = null;
+        if (!string.IsNullOrEmpty(_connection.Session.Email))
+        {
+            email = new Label
+            {
+                Name = "lblEmail",
+                Text = _connection.Session.Email,
+                Font = Draw___Guess.Theme.FontLoader.GetFont(7.5F),
+                ForeColor = Color.FromArgb(201, 196, 255),
+                BackColor = Color.Transparent
+            };
+            pnlProfile.Controls.Add(email);
+        }
+        _profileName = new(pnlProfile, lblUsername, btnLogout, detail: email);
+        _profileName.Fit(maxExtraWidth: lblUsername.Width);
         WindowState = FormWindowState.Maximized;
         _connection.Notification += OnNotification;
         _sessionTimer.Start();

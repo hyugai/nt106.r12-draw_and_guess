@@ -45,6 +45,7 @@ public sealed class AuthServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var stored = await LoadUserAsync("player01");
         Assert.Equal(result.Auth.UserId, stored.Id);
         Assert.Equal("p1@uit.edu.vn", stored.Email);
+        Assert.Equal("p1@uit.edu.vn", result.Auth.Email);
     }
 
     [Fact]
@@ -104,6 +105,7 @@ public sealed class AuthServiceTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.NotNull(result);
         Assert.Equal(registered.Auth!.UserId, result.UserId);
         Assert.Equal("player01", result.Username);
+        Assert.Null(result.Email);
         Assert.False(string.IsNullOrEmpty(result.AccessToken));
 
         var stored = await LoadUserAsync("player01");

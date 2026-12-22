@@ -72,7 +72,7 @@ Kiểm thử liên thông trong `tests/server.tests/GoogleSignInFlowTests.cs` d�
 | GET /api/auth/google/config | — | 200 `{ "clientId": "…" }` hoặc `null` ở trường `clientId` | 429 khi vượt hạn mức |
 | POST /api/auth/google/login | `{ "code", "codeVerifier", "redirectUri", "nonce" }` | 200 `AuthResult` | 400 từ chối, 502 lỗi kết nối Google |
 
-`AuthResult` = `{ "userId", "username", "accessToken", "expiresAt" }`. Token: JWT HS256, thời hạn `Jwt:ExpiresMinutes` (mặc định 60 phút), claim `sub` = UserId, `unique_name` = Username.
+`AuthResult` = `{ "userId", "username", "accessToken", "expiresAt", "email"? }`. Token: JWT HS256, thời hạn `Jwt:ExpiresMinutes` (mặc định 60 phút), claim `sub` = UserId, `unique_name` = Username.
 Gửi token qua header `Authorization: Bearer <token>`. SignalR client dùng `AccessTokenProvider`, token đi qua `?access_token=`.
 
 ## Quy ước khi thêm test
