@@ -41,7 +41,8 @@ public static class AuthModule
         services.AddOptions<GoogleOptions>()
             .BindConfiguration(GoogleOptions.SectionName);
         services.AddHttpClient(GoogleTokenClient.HttpClientName,
-            http => http.Timeout = TimeSpan.FromSeconds(15));
+            http => http.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddSingleton<GoogleTokenClient>();
         services.AddScoped<IGoogleAuthService, GoogleAuthService>();
 

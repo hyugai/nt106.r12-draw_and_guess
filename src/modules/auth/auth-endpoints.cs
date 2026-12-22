@@ -54,14 +54,20 @@ public static class AuthEndpoints
         });
 
         // Public: the desktop client needs the client id to open Google's page.
-        group.MapGet("/google/config", (IGoogleAuthService google) =>
-            Results.Ok(google.GetConfig()));
+        group.MapGet("/google/config", (HttpRequest http, IGoogleAuthService google) =>
+            Results.Ok(GoogleSignInTransport.IsAllowed(http.Scheme, http.Host.Host)
+                ? google.GetConfig() : new GoogleSignInConfig(null)));
 
         group.MapPost("/google/login", async (
+            HttpRequest http,
             GoogleLoginRequest? request,
             IGoogleAuthService google,
             CancellationToken ct) =>
         {
+            if (!GoogleSignInTransport.IsAllowed(http.Scheme, http.Host.Host))
+                return Results.Problem("Đăng nhập Google từ máy khác cần HTTPS.",
+                    statusCode: StatusCodes.Status400BadRequest);
+
             if (request is null)
                 return Results.Problem("Thiếu dữ liệu đăng nhập Google.",
                     statusCode: StatusCodes.Status400BadRequest);

@@ -13,6 +13,7 @@
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.*" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="9.4.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
@@ -23,6 +24,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\server\server.csproj" />
+    <!-- Exercise the desktop transport without requiring the Windows Forms runtime. -->
+    <Compile Include="../../src/client/networking/GoogleSignIn.cs" Link="Client/GoogleSignIn.cs" />
+    <Compile Include="../../src/client/networking/ServerApi.cs" Link="Client/ServerApi.cs" />
+    <Compile Include="../../src/client/networking/GameConnection.cs" Link="Client/GameConnection.cs" />
+    <Compile Include="../auth.tests/support/fake-google.cs" Link="Support/FakeGoogle.cs" />
   </ItemGroup>
 
 </Project>

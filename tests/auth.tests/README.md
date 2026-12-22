@@ -2,9 +2,9 @@
 
 Người phụ trách: **Nguyễn Hoàng Anh** (`feature/auth`).
 
-Kiểm thử `src/modules/auth`: kiểm tra dữ liệu đầu vào, băm mật khẩu, đăng ký, đăng nhập, phát và kiểm tra JWT, cùng 2 endpoint `/api/auth/register` và `/api/auth/login`.
+Kiểm thử `src/modules/auth`: kiểm tra dữ liệu đầu vào, băm mật khẩu, đăng ký, đăng nhập, phát và kiểm tra JWT, cùng các endpoint mật khẩu và Google trong `/api/auth`.
 
-Các test HTTP không dùng server thật (`src/server`). Thay vào đó, `support/auth-test-host.cs` dựng một web host nhỏ trong bộ nhớ, cấu hình giống server: `AddAuthModule()` + `MapAuthEndpoints()`, thêm route `/protected` và `/hubs/test` có `RequireAuthorization()` để đóng vai game hub.
+Các test HTTP trong dự án này không dùng server thật (`src/server`). Thay vào đó, `support/auth-test-host.cs` dựng một web host nhỏ trong bộ nhớ, cấu hình giống server: `AddAuthModule()` + `MapAuthEndpoints()`, thêm route `/protected` và `/hubs/test` có `RequireAuthorization()` để đóng vai game hub.
 
 ## Cấu trúc
 
@@ -61,12 +61,16 @@ Chúng **không bao giờ** dùng database dev chung hay `.env`. Nếu Docker kh
 | DB | Sai mật khẩu / user không tồn tại → không có token (HTTP 401) | `auth-service-tests.cs`, `auth-api-tests.cs` |
 | DB | Đăng ký → đăng nhập → dùng token gọi route có bảo vệ | `auth-api-tests.cs` |
 
+Kiểm thử liên thông trong `tests/server.tests/GoogleSignInFlowTests.cs` dùng Kestrel, PostgreSQL tạm và Google giả. Một người chơi Google cùng hai người chơi dùng mật khẩu hoàn tất ba vòng. Sau khi đăng nhập lại, người chơi Google xem được điểm đã lưu.
+
 ## Giao thức
 
 | Endpoint | Body | Thành công | Lỗi |
 | :--- | :--- | :--- | :--- |
 | POST /api/auth/register | `{ "username", "password", "email"? }` | 200 `AuthResult` | 400 input sai, 409 trùng username |
 | POST /api/auth/login | `{ "username", "password" }` | 200 `AuthResult` | 400 thiếu body, 401 sai tài khoản hoặc mật khẩu |
+| GET /api/auth/google/config | — | 200 `{ "clientId": "…" }` hoặc `null` ở trường `clientId` | 429 khi vượt hạn mức |
+| POST /api/auth/google/login | `{ "code", "codeVerifier", "redirectUri", "nonce" }` | 200 `AuthResult` | 400 từ chối, 502 lỗi kết nối Google |
 
 `AuthResult` = `{ "userId", "username", "accessToken", "expiresAt" }`. Token: JWT HS256, thời hạn `Jwt:ExpiresMinutes` (mặc định 60 phút), claim `sub` = UserId, `unique_name` = Username.
 Gửi token qua header `Authorization: Bearer <token>`. SignalR client dùng `AccessTokenProvider`, token đi qua `?access_token=`.

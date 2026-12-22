@@ -1,6 +1,18 @@
+using System.Net;
+
 namespace contracts.auth;
 
-// ClientId is null when the server has no Google credentials configured.
+public static class GoogleSignInTransport
+{
+    // The desktop app can also talk to a server running on the same machine.
+    public static bool IsAllowed(string scheme, string host) =>
+        scheme == Uri.UriSchemeHttps ||
+        (scheme == Uri.UriSchemeHttp &&
+         (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+          (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address))));
+}
+
+// ClientId is null when Google sign-in is unavailable for this connection.
 public sealed record GoogleSignInConfig(string? ClientId);
 
 // Authorization code obtained by the desktop client on its loopback

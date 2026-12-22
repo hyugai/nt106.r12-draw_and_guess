@@ -31,9 +31,10 @@ internal sealed class ServerApi : IDisposable
         ?.Value ?? FallbackServerUrl;
     private readonly HttpClient _http;
 
-    public ServerApi()
+    public ServerApi() : this(Environment.GetEnvironmentVariable("DRAW_GUESS_SERVER_URL")) { }
+
+    internal ServerApi(string? configured)
     {
-        var configured = Environment.GetEnvironmentVariable("DRAW_GUESS_SERVER_URL");
         if (string.IsNullOrWhiteSpace(configured))
             configured = DefaultServerUrl;
 
@@ -44,7 +45,9 @@ internal sealed class ServerApi : IDisposable
 
         BaseAddress = address;
         // Render's free tier may take 20-60s to wake from idle on the first request.
-        _http = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromSeconds(60) };
+        // Never forward a login request or its verifier to a redirect target.
+        _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            { BaseAddress = address, Timeout = TimeSpan.FromSeconds(60) };
     }
 
     public Uri BaseAddress { get; }
@@ -61,27 +64,36 @@ internal sealed class ServerApi : IDisposable
             Content = JsonContent.Create(new RegisterRequest(username, password, email))
         });
 
-    /// <summary>Client ID Google của máy chủ; báo lỗi nếu máy chủ chưa bật đăng nhập Google.</summary>
-    public async Task<string> GetGoogleClientIdAsync()
+    public bool AllowsGoogleSignIn =>
+        GoogleSignInTransport.IsAllowed(BaseAddress.Scheme, BaseAddress.Host);
+
+    public async Task<string?> GetGoogleClientIdAsync()
     {
-        const string unavailable = "Máy chủ chưa bật đăng nhập Google.";
+        if (!AllowsGoogleSignIn)
+            return null;
+
         try
         {
             var config = await SendAsync<GoogleSignInConfig>(
                 new HttpRequestMessage(HttpMethod.Get, "api/auth/google/config")).ConfigureAwait(false);
-            return config.ClientId ?? throw new ServerRequestException(unavailable);
+            return string.IsNullOrWhiteSpace(config.ClientId) ? null : config.ClientId;
         }
         catch (ServerRequestException exception) when (exception.Status == HttpStatusCode.NotFound)
         {
-            throw new ServerRequestException(unavailable, exception.Status);
+            return null; // Earlier servers have no Google endpoint.
         }
     }
 
     public Task<AuthResult> LoginWithGoogleAsync(GoogleLoginRequest login)
-        => SendAsync<AuthResult>(new HttpRequestMessage(HttpMethod.Post, "api/auth/google/login")
+    {
+        if (!AllowsGoogleSignIn)
+            throw new ServerRequestException("Đăng nhập Google từ máy khác cần HTTPS.");
+
+        return SendAsync<AuthResult>(new HttpRequestMessage(HttpMethod.Post, "api/auth/google/login")
         {
             Content = JsonContent.Create(login)
         });
+    }
 
     public Task<MatchSummary[]> GetMatchesAsync(AuthResult session, int page, int pageSize)
         => SendAsync<MatchSummary[]>(AuthorizedGet($"api/history/matches?page={page}&pageSize={pageSize}", session));
