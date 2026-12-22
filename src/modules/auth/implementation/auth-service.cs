@@ -109,6 +109,6 @@ internal sealed class AuthService(
     private AuthResult Issue(User user)
     {
         var (token, expiresAt) = tokens.CreateToken(user);
-        return new AuthResult(user.Id, user.Username, token, expiresAt);
+        return new AuthResult(user.Id, user.Username, token, expiresAt, user.Email);
     }
 }
