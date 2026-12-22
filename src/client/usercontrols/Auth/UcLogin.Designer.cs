@@ -161,7 +161,7 @@ partial class UcLogin
         this.chkRemember.Name = "chkRemember";
         this.chkRemember.Size = new System.Drawing.Size(134, 19);
         this.chkRemember.TabIndex = 5;
-        this.chkRemember.Text = "Ghi nhớ đăng nhập";
+        this.chkRemember.Text = "Ghi nhớ tài khoản";
         this.chkRemember.UseVisualStyleBackColor = false;
         // 
         // lnkForgot

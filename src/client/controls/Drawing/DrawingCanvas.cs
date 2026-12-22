@@ -25,6 +25,7 @@ public class DrawingCanvas : Control
     private static bool IsFreehandTool(DrawTool tool) => tool is DrawTool.Pen or DrawTool.Eraser;
     private readonly List<Stroke> _strokes = new();
     private readonly Stack<Stroke> _redoStack = new();
+    private readonly List<Stroke> _pending = new();
     private Stroke? _current;
     private Bitmap? _backingBitmap;
     private bool _isReadOnly;
@@ -129,6 +130,31 @@ public class DrawingCanvas : Control
         Invalidate();
     }
 
+    // Strokes sent to the server but not confirmed yet. They are only drawn on top,
+    // so the drawer can keep drawing on a slow connection.
+    internal int PendingCount => _pending.Count;
+
+    internal void AddPending(Stroke stroke)
+    {
+        _pending.Add(stroke);
+        Invalidate();
+    }
+
+    internal void RemovePending(Stroke stroke)
+    {
+        if (_pending.Remove(stroke))
+            Invalidate();
+    }
+
+    // The server confirms strokes in the order they were sent.
+    internal void ConfirmOldestPending()
+    {
+        if (_pending.Count == 0)
+            return;
+        _pending.RemoveAt(0);
+        Invalidate();
+    }
+
     public bool Undo()
     {
         if (_strokes.Count == 0) return false;
@@ -174,6 +200,7 @@ public class DrawingCanvas : Control
     public void Clear()
     {
         _strokes.Clear();
+        _pending.Clear();
         _redoStack.Clear();
         _current = null;
         if (_backingBitmap != null)
@@ -330,12 +357,15 @@ public class DrawingCanvas : Control
                 if (_backingBitmap != null)
                     g.DrawImage(_backingBitmap, bounds);
 
-                if (_current != null)
+                g.TranslateTransform(bounds.X, bounds.Y);
+                g.ScaleTransform(bounds.Width / LogicalCanvasSize.Width, bounds.Height / LogicalCanvasSize.Height);
+                foreach (var stroke in _pending)
                 {
-                    g.TranslateTransform(bounds.X, bounds.Y);
-                    g.ScaleTransform(bounds.Width / LogicalCanvasSize.Width, bounds.Height / LogicalCanvasSize.Height);
-                    RenderStrokeShape(g, LogicalCanvasSize, _current);
+                    if (stroke.Tool != DrawTool.Fill) // a fill depends on the confirmed picture
+                        RenderStrokeShape(g, LogicalCanvasSize, stroke);
                 }
+                if (_current != null)
+                    RenderStrokeShape(g, LogicalCanvasSize, _current);
             }
             else
             {

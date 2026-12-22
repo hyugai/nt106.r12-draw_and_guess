@@ -19,10 +19,14 @@ public partial class FormRoom : Form
     private DateTimeOffset? _endsAt;
     private bool _roundActive;
     private bool _starting;
-    private bool _drawing;
     private bool _guessing;
     private ProfileNameFitter? _profileName;
+    private int _roomInfoWidth;
+    private int _roomNameWidth;
     private bool _returning;
+
+    // Tells the home screen why the player is back.
+    internal bool LostConnection { get; private set; }
     private readonly HashSet<Guid> _correctGuesses = [];
     private IReadOnlyList<PlayerScore> _scores = [];
     private readonly System.Windows.Forms.Timer _clock = new() { Interval = 250 };
@@ -76,6 +80,9 @@ public partial class FormRoom : Form
         base.OnLoad(e);
         if (_connection is null)
             return;
+        _roomInfoWidth = pnlRoomInfo.Width;
+        _roomNameWidth = lblPlayers.Width;
+        pnlRoomInfo.Anchor = AnchorStyles.Top | AnchorStyles.Left; // placed by FitRoomInfo
         _profileName = new(pnlProfile, lblUsername, btnLeave, btnSettings);
         FitProfileName();
         WindowState = FormWindowState.Maximized;
@@ -93,9 +100,33 @@ public partial class FormRoom : Form
         FitProfileName();
     }
 
-    // The start button moves left together with the profile panel, but never over the room info.
-    private void FitProfileName() =>
-        _profileName?.Fit(btnSettings.Left + _profileName.ExtraWidth - pnlRoomInfo.Right - 8);
+    // The start button moves left together with the profile panel, as long as the room info keeps its full width.
+    private void FitProfileName()
+    {
+        if (_profileName is null)
+            return;
+
+        var gap = LogicalToDeviceUnits(8);
+        _profileName.Fit(btnSettings.Left + _profileName.ExtraWidth - gap - (lblLogo.Right + gap + _roomInfoWidth));
+        FitRoomInfo(gap);
+    }
+
+    // Keeps the room info between the logo and the buttons. In a narrow window the room name gives up its space.
+    private void FitRoomInfo(int gap)
+    {
+        var left = lblLogo.Right + gap;
+        var right = (IsHostInLobby ? btnSettings.Left : pnlProfile.Left) - gap;
+        var width = Math.Min(_roomInfoWidth, Math.Max(_roomInfoWidth - _roomNameWidth, right - left));
+        var change = width - pnlRoomInfo.Width;
+
+        pnlRoomInfo.SetBounds(Math.Max(left, Math.Min((pnlTop.Width - width) / 2, right - width)),
+            pnlRoomInfo.Top, width, pnlRoomInfo.Height);
+        lblPlayers.Width += change;
+        lblTime.Left += change;
+        lblRound.Left += change;
+    }
+
+    private bool IsHostInLobby => _room is not null && _room.HostId == _connection?.Session.UserId && _matchId is null;
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
@@ -139,6 +170,7 @@ public partial class FormRoom : Form
         switch (message)
         {
             case ConnectionStatus.Reconnecting or ConnectionStatus.Disconnected:
+                LostConnection = true;
                 ReturnToHome();
                 break;
             case RoomSnapshot room when room.RoomId == roomId:
@@ -203,7 +235,7 @@ public partial class FormRoom : Form
                 _roundActive = false;
                 _endsAt = null;
                 ucGameBoard.SetState(HintMode.Hidden, string.Empty, isDrawer: false);
-                ShowStatus($"Đáp án: {ended.RevealedWord}");
+                ShowStatus(DescribeRound(ended));
                 UpdateInput();
                 UpdateClock();
                 UpdatePlayers();
@@ -220,6 +252,13 @@ public partial class FormRoom : Form
                 ShowStatus("Đã hủy trận đấu vì còn ít hơn 3 người chơi.");
                 break;
         }
+    }
+
+    internal static string DescribeRound(RoundEndedNotification ended)
+    {
+        var leaders = ended.Scores.OrderByDescending(score => score.Score).Take(3)
+            .Select(score => $"{score.Username} {score.Score}");
+        return $"Hết vòng {ended.RoundNumber}. Đáp án: {ended.RevealedWord}. Dẫn đầu: {string.Join(", ", leaders)}";
     }
 
     private void FinishMatch()
@@ -276,7 +315,8 @@ public partial class FormRoom : Form
         lblRound.Text = _roundNumber > 0
             ? $"Vòng {_roundNumber}/{totalRounds}"
             : $"Số vòng: {totalRounds}";
-        btnSettings.Visible = room.HostId == _connection.Session.UserId && _matchId is null;
+        btnSettings.Visible = IsHostInLobby;
+        FitProfileName();
         avatarUser.ShowCrown = room.HostId == _connection.Session.UserId;
         btnSettings.Enabled = !_starting && _connection.IsConnected &&
             room.Players.Count >= RoomRules.MinimumRoundPlayers && !room.IsPlaying;
@@ -351,26 +391,30 @@ public partial class FormRoom : Form
     private void SubmitStroke(Stroke stroke)
     {
         if (stroke.Points.Count > 0)
-            SubmitCanvasAction(CanvasWire.Encode(stroke));
+            SubmitCanvasAction(CanvasWire.Encode(stroke), stroke);
     }
 
-    private async void SubmitCanvasAction(CanvasAction action)
+    // The hub runs the calls of one connection in order, so the next stroke need not wait for this one.
+    private async void SubmitCanvasAction(CanvasAction action, Stroke? stroke = null)
     {
-        if (_drawing || !_roundActive || !IsDrawer || _room is null ||
+        if (!_roundActive || !IsDrawer || _room is null ||
             _connection?.IsConnected != true || _matchId is not { } matchId)
             return;
 
-        _drawing = true;
         var canvas = ucGameBoard.Canvas;
-        canvas.IsReadOnly = true;
         var roundNumber = _roundNumber;
+        if (stroke is not null)
+            canvas.AddPending(stroke);
         try { await _connection.DrawAsync(_room.RoomId, matchId, roundNumber, action); }
-        catch (Exception exception) { ShowStatus(ServerRequestException.Describe(exception)); }
-        finally
+        catch (Exception exception)
         {
-            _drawing = false;
-            if (!IsDisposed && _matchId == matchId && _roundNumber == roundNumber && _roundActive && IsDrawer)
-                canvas.IsReadOnly = false;
+            if (IsDisposed)
+                return;
+            if (stroke is not null)
+                canvas.RemovePending(stroke);
+            // A stroke that arrives just after the round ended needs no message.
+            if (_matchId == matchId && _roundNumber == roundNumber && _roundActive)
+                ShowStatus(ServerRequestException.Describe(exception));
         }
     }
 
@@ -380,8 +424,8 @@ public partial class FormRoom : Form
             return;
         if (notification.Sequence != _canvasSequence + 1)
         {
-            MessageBox.Show(this, "Nét vẽ không đồng bộ. Bạn sẽ trở về danh sách phòng.");
-            Close();
+            MessageBox.Show(this, "Nét vẽ không đồng bộ. Bạn sẽ trở về màn hình chính.");
+            ReturnToHome();
             return;
         }
 
@@ -399,6 +443,8 @@ public partial class FormRoom : Form
             return;
         }
 
+        if (IsDrawer)
+            canvas.ConfirmOldestPending();
         canvas.ApplyRemoteStroke(CanvasWire.Decode(action));
     }
 

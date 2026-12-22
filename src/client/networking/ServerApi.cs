@@ -16,10 +16,22 @@ internal sealed class ServerRequestException(string message, HttpStatusCode? sta
     public static string Describe(Exception exception) => exception switch
     {
         ServerRequestException api => api.Message,
-        Microsoft.AspNetCore.SignalR.HubException hub => hub.Message,
+        Microsoft.AspNetCore.SignalR.HubException hub => DescribeHubError(hub.Message),
         TimeoutException or OperationCanceledException => "Máy chủ phản hồi quá chậm. Vui lòng thử lại.",
-        _ => "Không thể hoàn tất yêu cầu tới máy chủ. Vui lòng thử lại."
+        _ => GenericError
     };
+
+    private const string GenericError = "Không thể hoàn tất yêu cầu tới máy chủ. Vui lòng thử lại.";
+
+    // SignalR puts an English prefix before the message that the server wrote for the player.
+    private static string DescribeHubError(string message)
+    {
+        const string marker = "HubException: ";
+        var start = message.IndexOf(marker, StringComparison.Ordinal);
+        if (start >= 0)
+            return message[(start + marker.Length)..];
+        return message.StartsWith("An unexpected error occurred", StringComparison.Ordinal) ? GenericError : message;
+    }
 }
 
 internal sealed class ServerApi : IDisposable
@@ -139,6 +151,7 @@ internal sealed class ServerApi : IDisposable
                 HttpStatusCode.Unauthorized => request.Headers.Authorization is null
                     ? "Tài khoản hoặc mật khẩu không đúng." : "Phiên đăng nhập đã hết hạn.",
                 HttpStatusCode.NotFound => "Không tìm thấy kết quả trận đấu.",
+                HttpStatusCode.TooManyRequests => "Bạn thử quá nhiều lần. Vui lòng đợi 1 phút rồi thử lại.",
                 _ => "Máy chủ không thể xử lý yêu cầu. Vui lòng thử lại."
             };
             throw new ServerRequestException(error, response.StatusCode);

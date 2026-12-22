@@ -119,7 +119,7 @@ internal sealed class RoomMatchState
         switch (action.Kind)
         {
             case CanvasActionKind.Draw when _canvas.Count >= CanvasLimits.MaximumStrokes:
-                throw new InvalidOperationException("The canvas is full. Undo or clear before drawing again.");
+                throw new InvalidOperationException("Bảng vẽ đã đầy. Hãy hoàn tác hoặc xóa bớt.");
             case CanvasActionKind.Draw:
                 _canvas.Add(action);
                 break;

@@ -80,7 +80,7 @@ internal sealed class Room
             throw new UnauthorizedAccessException("Chỉ chủ phòng mới có quyền bắt đầu/dừng trận đấu.");
 
         if (isPlaying && PlayerCount < minimumPlayers)
-            throw new InvalidOperationException($"At least {minimumPlayers} players are required to start.");
+            throw new InvalidOperationException($"Cần ít nhất {minimumPlayers} người chơi để bắt đầu.");
 
         IsPlaying = isPlaying;
     }
