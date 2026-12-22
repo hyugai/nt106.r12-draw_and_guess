@@ -84,7 +84,8 @@ internal sealed class AuthService(
         var user = await db.Users
             .SingleOrDefaultAsync(u => u.NormalizedUsername == normalized, ct);
 
-        if (user is null)
+        // Google-only accounts have no password and must look like unknown users.
+        if (user is null || user.PasswordHash.Length == 0)
         {
             hasher.VerifyHashedPassword(new User(), DummyHash.Value, request.Password);
             return null;

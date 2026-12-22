@@ -29,6 +29,7 @@ public partial class UcGameBoard : UserControl
             sw.Click += Swatch_Click;
 
         btnUndo.Click += (s, e) => drawingCanvas.RequestUndo();
+        btnRedo.Click += (s, e) => drawingCanvas.RequestRedo();
         btnClear.Click += (s, e) => drawingCanvas.RequestClear();
         drawingCanvas.HistoryChanged += UpdateUndoButtonState;
         drawingCanvas.ReadOnlyChanged += UpdateUndoButtonState;
@@ -40,6 +41,7 @@ public partial class UcGameBoard : UserControl
         _toolTip.SetToolTip(tbFill, "Tô màu");
         _toolTip.SetToolTip(tbEraser, "Tẩy xóa");
         _toolTip.SetToolTip(btnUndo, "Hoàn tác (Ctrl+Z)");
+        _toolTip.SetToolTip(btnRedo, "Làm lại (Ctrl+Y)");
         _toolTip.SetToolTip(btnClear, "Xóa toàn bộ");
         pnlTools.SizeChanged += (_, _) => LayoutActionButtons();
         LayoutActionButtons();
@@ -110,26 +112,32 @@ public partial class UcGameBoard : UserControl
 
     private void LayoutActionButtons()
     {
-        const int gap = 4;
-        const int bottomMargin = 6;
+        const int gap = 2;
+        const int bottomMargin = 4;
         int minUndoTop = swPink.Bottom + 4;
-        int bottomUndoTop = pnlTools.ClientSize.Height - btnClear.Height - btnUndo.Height - gap - bottomMargin;
+        int bottomUndoTop = pnlTools.ClientSize.Height - btnClear.Height - btnRedo.Height - btnUndo.Height - gap * 2 - bottomMargin;
         btnUndo.Top = Math.Max(minUndoTop, bottomUndoTop);
-        btnClear.Top = btnUndo.Bottom + gap;
+        btnRedo.Top = btnUndo.Bottom + gap;
+        btnClear.Top = btnRedo.Bottom + gap;
     }
 
     private void UpdateUndoButtonState()
     {
         btnUndo.Enabled = !drawingCanvas.IsReadOnly && drawingCanvas.CanUndo;
+        btnRedo.Enabled = !drawingCanvas.IsReadOnly && drawingCanvas.CanRedo;
         btnClear.Enabled = !drawingCanvas.IsReadOnly;
         btnUndo.Cursor = btnUndo.Enabled ? Cursors.Hand : Cursors.Default;
+        btnRedo.Cursor = btnRedo.Enabled ? Cursors.Hand : Cursors.Default;
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (keyData == (Keys.Control | Keys.Z) && Visible && !drawingCanvas.IsReadOnly)
+        if (Visible && !drawingCanvas.IsReadOnly)
         {
-            return drawingCanvas.RequestUndo();
+            if (keyData == (Keys.Control | Keys.Z))
+                return drawingCanvas.RequestUndo();
+            if (keyData is (Keys.Control | Keys.Y) or (Keys.Control | Keys.Shift | Keys.Z))
+                return drawingCanvas.RequestRedo();
         }
         return base.ProcessCmdKey(ref msg, keyData);
     }

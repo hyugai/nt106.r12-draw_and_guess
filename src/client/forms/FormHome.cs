@@ -10,6 +10,7 @@ public partial class FormHome : Form
     private readonly GameConnection? _connection;
     private readonly ServerApi? _api;
     private readonly System.Windows.Forms.Timer _sessionTimer = new() { Interval = 1000 };
+    private Draw___Guess.Controls.ProfileNameFitter? _profileName;
     private bool _busy;
     private bool _returning;
 
@@ -53,6 +54,8 @@ public partial class FormHome : Form
         if (_connection is null)
             return;
 
+        _profileName = new(pnlProfile, lblUsername, btnLogout);
+        _profileName.Fit(maxExtraWidth: lblUsername.Width / 2);
         WindowState = FormWindowState.Maximized;
         _connection.Notification += OnNotification;
         _sessionTimer.Start();

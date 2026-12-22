@@ -24,6 +24,7 @@ public class DrawingCanvas : Control
     private const float EraserSizeMultiplier = 4f;
     private static bool IsFreehandTool(DrawTool tool) => tool is DrawTool.Pen or DrawTool.Eraser;
     private readonly List<Stroke> _strokes = new();
+    private readonly Stack<Stroke> _redoStack = new();
     private Stroke? _current;
     private Bitmap? _backingBitmap;
     private bool _isReadOnly;
@@ -95,6 +96,7 @@ public class DrawingCanvas : Control
     }
 
     public event Action<Stroke>? StrokeCompleted;
+    public event Action<Stroke>? RedoRequested;
     public event Action? ClearRequested;
     public event Action? UndoRequested;
     public event Action? HistoryChanged;
@@ -107,6 +109,10 @@ public class DrawingCanvas : Control
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool CanUndo => _strokes.Count > 0;
+
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool CanRedo => _redoStack.Count > 0;
 
     public void ApplyRemoteStroke(Stroke s)
     {
@@ -126,7 +132,9 @@ public class DrawingCanvas : Control
     public bool Undo()
     {
         if (_strokes.Count == 0) return false;
+        var removed = _strokes[^1];
         _strokes.RemoveAt(_strokes.Count - 1);
+        _redoStack.Push(removed);
         _current = null;
         RebuildBackingBitmap();
         HistoryChanged?.Invoke();
@@ -143,9 +151,30 @@ public class DrawingCanvas : Control
         return true;
     }
 
+    public bool Redo()
+    {
+        if (_redoStack.Count == 0) return false;
+        var stroke = _redoStack.Pop();
+        ApplyRemoteStroke(stroke);
+        return true;
+    }
+
+    public bool RequestRedo()
+    {
+        if (_isReadOnly || !CanRedo) return false;
+        var stroke = _redoStack.Pop();
+        if (!UseServerDrawing)
+            ApplyRemoteStroke(stroke);
+        else
+            HistoryChanged?.Invoke();
+        RedoRequested?.Invoke(stroke);
+        return true;
+    }
+
     public void Clear()
     {
         _strokes.Clear();
+        _redoStack.Clear();
         _current = null;
         if (_backingBitmap != null)
         {
@@ -197,8 +226,11 @@ public class DrawingCanvas : Control
                 Size = _brushSize,
                 Points = new List<PointF> { norm }
             };
+            _redoStack.Clear();
             if (!UseServerDrawing)
                 ApplyRemoteStroke(fillStroke);
+            else
+                HistoryChanged?.Invoke();
             StrokeCompleted?.Invoke(fillStroke);
             return;
         }
@@ -250,6 +282,7 @@ public class DrawingCanvas : Control
 
         var completed = _current;
         _current = null;
+        _redoStack.Clear();
         if (UseServerDrawing)
         {
             var end = Normalize(e.Location);
@@ -262,6 +295,7 @@ public class DrawingCanvas : Control
             {
                 completed.Points[^1] = end;
             }
+            HistoryChanged?.Invoke();
             Invalidate();
         }
         else

@@ -80,6 +80,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHistoryEndpoints();
+app.MapSiteEndpoints();
 
 // liveness health check
 app.MapGet("/health", () => Results.Ok(new
@@ -172,7 +173,7 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-// auth: POST /api/auth/register, POST /api/auth/login
+// auth: register, login, Google sign-in under /api/auth
 app.MapAuthEndpoints();
 
 // game hub

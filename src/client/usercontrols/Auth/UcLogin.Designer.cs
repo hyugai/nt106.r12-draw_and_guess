@@ -15,6 +15,7 @@ partial class UcLogin
     private System.Windows.Forms.CheckBox chkRemember;
     private System.Windows.Forms.LinkLabel lnkForgot;
     private Draw___Guess.Controls.RoundedButton btnLogin;
+    private Draw___Guess.Controls.RoundedButton btnGoogle;
     private System.Windows.Forms.Label lblNoAccount;
     private System.Windows.Forms.LinkLabel lnkRegister;
     private System.Windows.Forms.Label lblError;
@@ -39,6 +40,7 @@ partial class UcLogin
         this.lblNoAccount = new System.Windows.Forms.Label();
         this.lblError = new System.Windows.Forms.Label();
         this.btnLogin = new Draw___Guess.Controls.RoundedButton();
+        this.btnGoogle = new Draw___Guess.Controls.RoundedButton();
         this.lnkForgot = new System.Windows.Forms.LinkLabel();
         this.chkRemember = new System.Windows.Forms.CheckBox();
         this.txtPassword = new Draw___Guess.Controls.PlaceholderTextBox();
@@ -58,6 +60,7 @@ partial class UcLogin
         this.bubblePanel.Controls.Add(this.lnkRegister);
         this.bubblePanel.Controls.Add(this.lblNoAccount);
         this.bubblePanel.Controls.Add(this.lblError);
+        this.bubblePanel.Controls.Add(this.btnGoogle);
         this.bubblePanel.Controls.Add(this.btnLogin);
         this.bubblePanel.Controls.Add(this.lnkForgot);
         this.bubblePanel.Controls.Add(this.chkRemember);
@@ -71,7 +74,7 @@ partial class UcLogin
         this.bubblePanel.FillColor = System.Drawing.Color.FromArgb(247, 168, 244);
         this.bubblePanel.Location = new System.Drawing.Point(0, 0);
         this.bubblePanel.Name = "bubblePanel";
-        this.bubblePanel.Size = new System.Drawing.Size(460, 380);
+        this.bubblePanel.Size = new System.Drawing.Size(460, 432);
         this.bubblePanel.TabIndex = 0;
         this.bubblePanel.TailSide = Draw___Guess.Controls.BubbleTailSide.BottomLeft;
         this.bubblePanel.TailSize = 18;
@@ -184,7 +187,7 @@ partial class UcLogin
         this.lblError.Location = new System.Drawing.Point(36, 224);
         this.lblError.Name = "lblError";
         this.lblError.Size = new System.Drawing.Size(388, 20);
-        this.lblError.TabIndex = 10;
+        this.lblError.TabIndex = 11;
         this.lblError.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
         // 
         // btnLogin
@@ -206,16 +209,35 @@ partial class UcLogin
         this.btnLogin.Text = "Đăng nhập";
         this.btnLogin.Click += new System.EventHandler(this.btnLogin_Click);
         // 
+        // btnGoogle
+        // 
+        this.btnGoogle.BackColor = System.Drawing.Color.Transparent;
+        this.btnGoogle.BorderColor = System.Drawing.Color.FromArgb(47, 46, 148);
+        this.btnGoogle.BorderWidth = 1.5F;
+        this.btnGoogle.CornerRadius = 14;
+        this.btnGoogle.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point);
+        this.btnGoogle.ForeColor = System.Drawing.Color.FromArgb(42, 42, 122);
+        this.btnGoogle.HoverColor = System.Drawing.Color.FromArgb(238, 235, 255);
+        this.btnGoogle.IconType = Draw___Guess.Controls.ButtonIconType.None;
+        this.btnGoogle.Location = new System.Drawing.Point(100, 300);
+        this.btnGoogle.Name = "btnGoogle";
+        this.btnGoogle.NormalColor = System.Drawing.Color.White;
+        this.btnGoogle.PressedColor = System.Drawing.Color.FromArgb(201, 196, 255);
+        this.btnGoogle.Size = new System.Drawing.Size(260, 44);
+        this.btnGoogle.TabIndex = 8;
+        this.btnGoogle.Text = "Đăng nhập với Google";
+        this.btnGoogle.Click += new System.EventHandler(this.btnGoogle_Click);
+        // 
         // lblNoAccount
         // 
         this.lblNoAccount.AutoSize = true;
         this.lblNoAccount.BackColor = System.Drawing.Color.Transparent;
         this.lblNoAccount.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point);
         this.lblNoAccount.ForeColor = System.Drawing.Color.FromArgb(42, 42, 122);
-        this.lblNoAccount.Location = new System.Drawing.Point(132, 302);
+        this.lblNoAccount.Location = new System.Drawing.Point(132, 354);
         this.lblNoAccount.Name = "lblNoAccount";
         this.lblNoAccount.Size = new System.Drawing.Size(124, 17);
-        this.lblNoAccount.TabIndex = 8;
+        this.lblNoAccount.TabIndex = 9;
         this.lblNoAccount.Text = "Chưa có tài khoản?";
         // 
         // lnkRegister
@@ -226,10 +248,10 @@ partial class UcLogin
         this.lnkRegister.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point);
         this.lnkRegister.LinkBehavior = System.Windows.Forms.LinkBehavior.HoverUnderline;
         this.lnkRegister.LinkColor = System.Drawing.Color.FromArgb(47, 46, 148);
-        this.lnkRegister.Location = new System.Drawing.Point(262, 302);
+        this.lnkRegister.Location = new System.Drawing.Point(262, 354);
         this.lnkRegister.Name = "lnkRegister";
         this.lnkRegister.Size = new System.Drawing.Size(60, 17);
-        this.lnkRegister.TabIndex = 9;
+        this.lnkRegister.TabIndex = 10;
         this.lnkRegister.TabStop = true;
         this.lnkRegister.Text = "Đăng ký";
         this.lnkRegister.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.lnkRegister_LinkClicked);
@@ -246,7 +268,7 @@ partial class UcLogin
         this.BackColor = System.Drawing.Color.Transparent;
         this.Controls.Add(this.bubblePanel);
         this.Name = "UcLogin";
-        this.Size = new System.Drawing.Size(460, 380);
+        this.Size = new System.Drawing.Size(460, 432);
         this.bubblePanel.ResumeLayout(false);
         this.bubblePanel.PerformLayout();
         ((System.ComponentModel.ISupportInitialize)(this.errorProvider)).EndInit();

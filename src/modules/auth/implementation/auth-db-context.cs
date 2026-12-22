@@ -40,6 +40,12 @@ internal sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
                 .HasColumnName("email")
                 .HasMaxLength(AuthValidator.MaxEmailLength);
 
+            user.Property(u => u.GoogleSubject)
+                .HasColumnName("google_subject")
+                .HasMaxLength(255);
+
+            user.HasIndex(u => u.GoogleSubject).IsUnique();
+
             user.Property(u => u.CreatedAt).HasColumnName("created_at");
             user.Property(u => u.LastLoginAt).HasColumnName("last_login_at");
         });
