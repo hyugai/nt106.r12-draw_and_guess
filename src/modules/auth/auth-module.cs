@@ -38,6 +38,13 @@ public static class AuthModule
         services.AddSingleton<JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
 
+        services.AddOptions<GoogleOptions>()
+            .BindConfiguration(GoogleOptions.SectionName);
+        services.AddHttpClient(GoogleTokenClient.HttpClientName,
+            http => http.Timeout = TimeSpan.FromSeconds(15));
+        services.AddSingleton<GoogleTokenClient>();
+        services.AddScoped<IGoogleAuthService, GoogleAuthService>();
+
         AddJwtAuthentication(services);
 
         // Opt-in: set Database__MigrateOnStartup=true to create auth tables.

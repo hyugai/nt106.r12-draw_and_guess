@@ -53,6 +53,33 @@ public static class AuthEndpoints
             return result is null ? Results.Unauthorized() : Results.Ok(result);
         });
 
+        // Public: the desktop client needs the client id to open Google's page.
+        group.MapGet("/google/config", (IGoogleAuthService google) =>
+            Results.Ok(google.GetConfig()));
+
+        group.MapPost("/google/login", async (
+            GoogleLoginRequest? request,
+            IGoogleAuthService google,
+            CancellationToken ct) =>
+        {
+            if (request is null)
+                return Results.Problem("Thiếu dữ liệu đăng nhập Google.",
+                    statusCode: StatusCodes.Status400BadRequest);
+
+            var result = await google.LoginAsync(request, ct);
+
+            return result.Error switch
+            {
+                GoogleLoginError.None => Results.Ok(result.Auth),
+                GoogleLoginError.GoogleUnavailable =>
+                    Results.Problem(result.Message,
+                        statusCode: StatusCodes.Status502BadGateway),
+                _ =>
+                    Results.Problem(result.Message,
+                        statusCode: StatusCodes.Status400BadRequest)
+            };
+        });
+
         return app;
     }
 }

@@ -10,7 +10,11 @@ internal sealed class User
     // Upper-invariant form, used for case-insensitive uniqueness.
     public string NormalizedUsername { get; set; } = "";
 
+    // Empty for accounts that only sign in with Google.
     public string PasswordHash { get; set; } = "";
+
+    // Google's stable account id ("sub"); null for password accounts.
+    public string? GoogleSubject { get; set; }
 
     public string? Email { get; set; }
 

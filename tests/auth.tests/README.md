@@ -14,13 +14,16 @@ tests/auth.tests/
 │   ├── auth-validator-tests.cs     # Luật username / mật khẩu / email
 │   ├── jwt-token-service-tests.cs  # Token hợp lệ, hết hạn, bị sửa, sai key
 │   ├── auth-service-input-tests.cs # Input sai bị từ chối trước khi chạm DB
-│   └── auth-endpoint-tests.cs      # HTTP 400/401 và xác thực Bearer / ?access_token=
+│   ├── auth-endpoint-tests.cs      # HTTP 400/401 và xác thực Bearer / ?access_token=
+│   └── google-auth-tests.cs        # Đổi mã Google, kiểm tra ID token, đặt tên tài khoản
 ├── integration/                    # Cần Docker (Testcontainers PostgreSQL)
 │   ├── postgres-fixture.cs         # 1 container cho cả collection, mỗi test 1 DB riêng
 │   ├── auth-service-tests.cs       # Đăng ký / đăng nhập với PostgreSQL thật
+│   ├── google-auth-service-tests.cs # Tạo / dùng lại tài khoản Google
 │   └── auth-api-tests.cs           # HTTP 200/409/401 và luồng đăng ký → đăng nhập → gọi route có bảo vệ
 └── support/
     ├── test-settings.cs            # Cấu hình JWT giả + dựng DI giống server
+    ├── fake-google.cs              # Google giả, tự ký ID token, không cần mạng
     └── auth-test-host.cs           # Web host trong bộ nhớ (TestServer)
 ```
 

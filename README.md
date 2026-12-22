@@ -67,6 +67,24 @@ A real-time multiplayer drawing and guessing game built with **C# / .NET 10**, *
    - `/health/ready` returns `200 OK` with `{"status":"Ready","database":"Connected"}` when PostgreSQL is reachable (`503` otherwise).
    - `/health/db` is mapped only in `Development`.
 
+#### Google sign-in (optional)
+
+The login screen's **Đăng nhập với Google** button opens the default browser; Google handles the password and, if the account has it turned on, 2-Step Verification. It stays off until the server has credentials:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and configure the OAuth consent screen (user type **External**). While the app is in *Testing*, add every player's Gmail address under **Test users**.
+2. Create an **OAuth client ID** of type **Desktop app**. No redirect URI is needed.
+3. Give the client ID and secret to the server, then restart it:
+   - Docker Compose: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`.
+   - `dotnet watch` or Render: `Google__ClientId` and `Google__ClientSecret` environment variables.
+
+To let **any** Google account sign in, move the app out of *Testing*. Google first requires a public home page and privacy policy, which the server serves at `/` and `/privacy`:
+
+1. Deploy the server and check that both pages open in a browser.
+2. Under **Branding**, set the home page to `https://<server>/`, the privacy policy to `https://<server>/privacy`, and add `<server>` under **Authorized domains** (for Render, the full `<name>.onrender.com`). Do not upload a logo: that requires verification.
+3. Under **Audience**, choose **Publish app**.
+
+Clients need no configuration: they read the client ID from `GET /api/auth/google/config`, and the secret never leaves the server. The first sign-in creates an account named after the Google profile. It is never linked to an existing password account, even with the same email, because registration does not verify emails. The `AddGoogleSubject` migration must be applied (automatic with `Database__MigrateOnStartup=true`).
+
 #### Client (Local)
 
 **Option 1 — Prebuilt release (recommended, no .NET SDK required):**
@@ -155,6 +173,7 @@ dotnet publish src/client/client.csproj -c Release -r win-x64 --no-self-containe
 - **Authentication & production security**
   - Registration, login, unique normalized usernames (`409 Conflict` on duplicates), and ASP.NET Core `PasswordHasher` with timing-safe dummy hash verification on unknown users.
   - HS256 JWT issuance/validation (also supported via `?access_token=` for SignalR WebSockets), with fail-fast `JwtOptions` validation outside `Development`.
+  - Optional Google sign-in (OAuth 2.0 authorization code + PKCE over a loopback redirect) with server-side code exchange and ID token validation.
   - Built-in fixed-window IP rate limiting on `/api/auth/*` (30 requests/minute per IP) and `ForwardedHeaders` support behind TLS-terminating reverse proxies.
 - **Asynchronous match history persistence**
   - Completed matches publish `MatchCompletedEvent` snapshots to a bounded singleton `Channel<T>` consumed by `MatchWorker` with transient-error retries, idempotent duplicate `MatchId` handling, and a bounded 10-second shutdown drain.
