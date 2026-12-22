@@ -12,6 +12,7 @@ public partial class UcGameBoard : UserControl
     private readonly ToolButton[] _toolButtons;
     private readonly ColorSwatch[] _swatches;
     private readonly ToolTip _toolTip = new();
+    private bool _layingOutTools;
 
     public UcGameBoard()
     {
@@ -30,21 +31,25 @@ public partial class UcGameBoard : UserControl
 
         btnUndo.Click += (s, e) => drawingCanvas.RequestUndo();
         btnRedo.Click += (s, e) => drawingCanvas.RequestRedo();
-        btnClear.Click += (s, e) => drawingCanvas.RequestClear();
+        btnClear.Click += (s, e) =>
+        {
+            if (!drawingCanvas.IsReadOnly && ConfirmClear())
+                drawingCanvas.RequestClear();
+        };
         drawingCanvas.HistoryChanged += UpdateUndoButtonState;
         drawingCanvas.ReadOnlyChanged += UpdateUndoButtonState;
 
-        _toolTip.SetToolTip(tbPen, "Bút vẽ");
-        _toolTip.SetToolTip(tbLine, "Đường thẳng");
-        _toolTip.SetToolTip(tbEllipse, "Hình tròn / elip");
-        _toolTip.SetToolTip(tbRect, "Hình chữ nhật");
-        _toolTip.SetToolTip(tbFill, "Tô màu");
-        _toolTip.SetToolTip(tbEraser, "Tẩy xóa");
-        _toolTip.SetToolTip(btnUndo, "Hoàn tác (Ctrl+Z)");
-        _toolTip.SetToolTip(btnRedo, "Làm lại (Ctrl+Y)");
-        _toolTip.SetToolTip(btnClear, "Xóa toàn bộ");
-        pnlTools.SizeChanged += (_, _) => LayoutActionButtons();
-        LayoutActionButtons();
+        Describe(tbPen, "Bút vẽ");
+        Describe(tbLine, "Đường thẳng");
+        Describe(tbEllipse, "Hình tròn / elip");
+        Describe(tbRect, "Hình chữ nhật");
+        Describe(tbFill, "Tô màu");
+        Describe(tbEraser, "Tẩy xóa");
+        Describe(btnUndo, "Hoàn tác (Ctrl+Z)");
+        Describe(btnRedo, "Làm lại (Ctrl+Y)");
+        Describe(btnClear, "Xóa toàn bộ");
+        pnlTools.Layout += (_, _) => LayoutTools();
+        LayoutTools();
         UpdateUndoButtonState();
     }
 
@@ -110,15 +115,61 @@ public partial class UcGameBoard : UserControl
         }
     }
 
-    private void LayoutActionButtons()
+    // Replaced by tests, which cannot answer a dialog.
+    internal Func<bool> ConfirmClear = () => MessageBox.Show(
+        "Xóa toàn bộ hình vẽ?", "Xóa bảng vẽ", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+
+    // The tools are icons without text, so screen readers need a name too.
+    private void Describe(ToolButton button, string text)
     {
-        const int gap = 2;
-        const int bottomMargin = 4;
-        int minUndoTop = swPink.Bottom + 4;
-        int bottomUndoTop = pnlTools.ClientSize.Height - btnClear.Height - btnRedo.Height - btnUndo.Height - gap * 2 - bottomMargin;
-        btnUndo.Top = Math.Max(minUndoTop, bottomUndoTop);
-        btnRedo.Top = btnUndo.Bottom + gap;
-        btnClear.Top = btnRedo.Bottom + gap;
+        _toolTip.SetToolTip(button, text);
+        button.AccessibleName = text;
+        button.AccessibleRole = AccessibleRole.PushButton;
+    }
+
+    // One column of tools when it fits, otherwise two, so that undo, redo and clear stay reachable in a low window.
+    private void LayoutTools()
+    {
+        if (_layingOutTools || tbPen.Height == 0)
+            return;
+
+        _layingOutTools = true;
+        try
+        {
+            int margin = Math.Max(1, tbPen.Width / 6);
+            Control[] actions = [btnUndo, btnRedo, btnClear];
+            int columns = GroupHeight(_toolButtons, 1) + GroupHeight(_swatches, 1) + GroupHeight(actions, 1) + margin * 4
+                <= pnlTools.ClientSize.Height ? 1 : 2;
+
+            int top = Place(_toolButtons, columns, margin, margin);
+            top = Place(_swatches, columns, margin, top + margin);
+            Place(actions, columns, margin,
+                Math.Max(top + margin, pnlTools.ClientSize.Height - GroupHeight(actions, columns) - margin));
+
+            int width = columns * tbPen.Width + (columns + 1) * margin;
+            if (pnlTools.Width != width)
+                pnlTools.Width = width;
+        }
+        finally
+        {
+            _layingOutTools = false;
+        }
+    }
+
+    private static int GroupHeight(Control[] controls, int columns)
+        => (controls.Length + columns - 1) / columns * (controls[0].Height + 1);
+
+    // Centers each control in its column and returns the bottom of the group.
+    private int Place(Control[] controls, int columns, int margin, int top)
+    {
+        for (int i = 0; i < controls.Length; i++)
+        {
+            int column = i % columns;
+            controls[i].Location = new Point(
+                margin + column * (tbPen.Width + margin) + (tbPen.Width - controls[i].Width) / 2,
+                top + i / columns * (controls[0].Height + 1));
+        }
+        return top + GroupHeight(controls, columns);
     }
 
     private void UpdateUndoButtonState()

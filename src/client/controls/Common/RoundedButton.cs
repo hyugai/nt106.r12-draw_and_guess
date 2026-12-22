@@ -46,6 +46,7 @@ public class RoundedButton : Control, IButtonControl
                  ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         SetStyle(ControlStyles.StandardDoubleClick, false);
+        AccessibleRole = AccessibleRole.PushButton;
         BackColor = Color.Transparent;
         ForeColor = Color.White;
         Cursor = Cursors.Hand;

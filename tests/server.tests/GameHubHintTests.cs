@@ -6,6 +6,7 @@ using contracts.rooms;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -115,6 +116,57 @@ public sealed class GameHubHintTests
         {
             var hintAt40 = hintsByPlayer[playerId].ToArray()[1];
             Assert.Equal(3, CountRevealedLetters(hintAt40.HintMask));
+        }
+    }
+
+    [Fact]
+    public async Task GameHub_TellsPlayersWhyACallFailedAndBlocksChatDuringAMatch()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = TestJwtKey,
+                ["Jwt:Issuer"] = TestIssuer,
+                ["Jwt:Audience"] = TestAudience
+            }));
+            builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));
+        });
+        var players = new List<HubConnection>();
+        try
+        {
+            for (var i = 1; i <= 4; i++)
+            {
+                var connection = CreateHubConnection(factory, CreateJwt(Guid.NewGuid(), $"Player{i}", clock));
+                players.Add(connection);
+                await connection.StartAsync();
+            }
+
+            async Task ExpectAsync(string message, Task call)
+                => Assert.EndsWith($"HubException: {message}", (await Assert.ThrowsAsync<HubException>(() => call)).Message);
+
+            var host = players[0];
+            await ExpectAsync("Tên phòng tối đa 64 ký tự.",
+                host.InvokeAsync("CreateRoom", new CreateRoomRequest(new string('x', 65), 3)));
+            await ExpectAsync("Không tìm thấy phòng.", host.InvokeAsync("JoinRoom", Guid.NewGuid()));
+
+            var room = await host.InvokeAsync<RoomSnapshot>("CreateRoom", new CreateRoomRequest("Phòng", 3));
+            await players[1].InvokeAsync("JoinRoom", room.RoomId);
+            await ExpectAsync("Cần ít nhất 3 người chơi để bắt đầu.", host.InvokeAsync("StartGame", room.RoomId));
+            await players[2].InvokeAsync("JoinRoom", room.RoomId);
+            await ExpectAsync("Phòng đã đầy.", players[3].InvokeAsync("JoinRoom", room.RoomId));
+
+            await host.InvokeAsync("SendRoomChat", room.RoomId, "Chào mọi người");
+            await host.InvokeAsync("StartGame", room.RoomId);
+            await ExpectAsync("Trận đang diễn ra, chỉ có thể đoán từ.",
+                host.InvokeAsync("SendRoomChat", room.RoomId, "đáp án là..."));
+        }
+        finally
+        {
+            foreach (var connection in players)
+                await connection.DisposeAsync();
         }
     }
 

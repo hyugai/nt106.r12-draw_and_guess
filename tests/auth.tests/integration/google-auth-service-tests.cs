@@ -44,6 +44,8 @@ public sealed class GoogleAuthServiceTests(PostgresFixture postgres) : IAsyncLif
         var second = await GoogleLoginAsync();
 
         Assert.Equal("Nguyen_Hoang_Anh", first.Username);
+        Assert.Equal("player@gmail.com", first.Email);
+        Assert.Equal(first.Email, second.Email);
         Assert.False(string.IsNullOrEmpty(first.AccessToken));
         Assert.Equal(first.UserId, second.UserId);
         Assert.Equal(first.Username, second.Username);

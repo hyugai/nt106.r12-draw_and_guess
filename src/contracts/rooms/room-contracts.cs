@@ -4,6 +4,7 @@ public static class RoomRules
 {
     public const int MinimumRoundPlayers = 3;
     public const int MaximumPlayers = 12;
+    public const int MaximumNameLength = 64;
     public const int MinimumRounds = 3;
     public const int MaximumRounds = 10;
     public const int MinimumInitialHints = 0;
