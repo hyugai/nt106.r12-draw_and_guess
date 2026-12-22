@@ -11,6 +11,8 @@ public partial class UcLogin : UserControl
 {
     private const string GoogleButtonText = "Đăng nhập với Google";
     private static readonly TimeSpan GoogleTimeout = TimeSpan.FromMinutes(5);
+    private string? _googleClientId;
+    private bool _canStartGoogle;
 
     // Khác null khi đang chờ người dùng đăng nhập trong trình duyệt.
     private CancellationTokenSource? _googleWait;
@@ -18,6 +20,7 @@ public partial class UcLogin : UserControl
     public UcLogin()
     {
         InitializeComponent();
+        btnGoogle.Enabled = false;
         lnkForgot.Visible = false;
         Draw___Guess.Theme.FontLoader.ApplyFont(this);
         txtUsername.KeyDown += Input_KeyDown;
@@ -32,6 +35,38 @@ public partial class UcLogin : UserControl
     internal RoundedButton DefaultButton => btnLogin;
 
     private FormAuth? HostForm => FindForm() as FormAuth;
+
+    protected override async void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        if (IsDesign || HostForm is not { } host) return;
+
+        btnGoogle.Text = "Đang kiểm tra Google…";
+        try
+        {
+            await LoadGoogleConfigAsync(host);
+        }
+        catch (Exception)
+        {
+            if (IsDisposed) return;
+            // A cold server can time out. Keep password login available and allow a retry.
+            _canStartGoogle = true;
+            btnGoogle.Text = "Thử lại đăng nhập Google";
+        }
+        if (!IsDisposed)
+            btnGoogle.Enabled = btnLogin.Enabled && _canStartGoogle;
+    }
+
+    private async Task LoadGoogleConfigAsync(FormAuth host)
+    {
+        var api = host.Api;
+        _googleClientId = await api.GetGoogleClientIdAsync();
+        if (IsDisposed) return;
+
+        _canStartGoogle = _googleClientId is not null;
+        btnGoogle.Text = _canStartGoogle ? GoogleButtonText :
+            api.AllowsGoogleSignIn ? "Máy chủ chưa bật Google" : "Google cần HTTPS";
+    }
 
     private void Input_KeyDown(object? sender, KeyEventArgs e)
     {
@@ -89,7 +124,7 @@ public partial class UcLogin : UserControl
             if (!IsDisposed)
             {
                 btnLogin.Enabled = true;
-                btnGoogle.Enabled = true;
+                btnGoogle.Enabled = _canStartGoogle;
             }
         }
     }
@@ -114,10 +149,11 @@ public partial class UcLogin : UserControl
         btnGoogle.Enabled = false;
         try
         {
-            string clientId = await host.Api.GetGoogleClientIdAsync();
-            if (IsDisposed) return;
+            if (_googleClientId is null)
+                await LoadGoogleConfigAsync(host);
+            if (IsDisposed || _googleClientId is null) return;
 
-            var login = await WaitForBrowserAsync(clientId);
+            var login = await WaitForBrowserAsync(_googleClientId);
             if (login is null || IsDisposed) return;
 
             var session = await host.Api.LoginWithGoogleAsync(login);
@@ -136,7 +172,7 @@ public partial class UcLogin : UserControl
             if (!IsDisposed)
             {
                 btnLogin.Enabled = true;
-                btnGoogle.Enabled = true;
+                btnGoogle.Enabled = _canStartGoogle;
             }
         }
     }

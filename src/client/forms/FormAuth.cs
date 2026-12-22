@@ -15,8 +15,11 @@ public partial class FormAuth : Form
         InitializeComponent();
         Icon = Draw___Guess.Theme.Theme.AppIcon;
         Draw___Guess.Theme.FontLoader.ApplyFont(this);
+        pnlHost.AutoScroll = true;
         pnlHost.Resize += (_, _) => CenterHostedControl();
     }
+
+    internal FormAuth(ServerApi api) : this() => _api = api;
 
     protected bool IsDesign => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
 
@@ -39,7 +42,7 @@ public partial class FormAuth : Form
             existing.Dispose();
 
         pnlHost.Controls.Clear();
-        uc.Anchor = AnchorStyles.None;
+        uc.Anchor = AnchorStyles.Top | AnchorStyles.Left;
         pnlHost.Controls.Add(uc);
         CenterHostedControl();
 
@@ -95,22 +98,17 @@ public partial class FormAuth : Form
         if (pnlHost.Controls.Count == 0) return;
         var uc = pnlHost.Controls[0];
 
-        int w = ClientSize.Width;
-        int h = ClientSize.Height;
-        int headerH = lblLogo.Height + 6 + avatarRow.Height;
-        int gap = Math.Clamp((h - headerH - uc.Height) / 10, 16, 36);
-        int totalH = headerH + gap + uc.Height;
-        int headerOffset = Math.Clamp(h / 16, 20, 48);
-        int topY = Math.Max(16, (h - totalH) / 2 - headerOffset);
-
-        lblLogo.Location = new Point((w - lblLogo.Width) / 2, topY);
+        int w = pnlHost.ClientSize.Width;
+        var layout = AuthLayout.Fit(pnlHost.ClientSize.Height, uc.Height, lblLogo.Height, avatarRow.Height);
+        lblLogo.Visible = layout.ShowLogo;
+        avatarRow.Visible = layout.ShowAvatars;
+        lblLogo.Location = new Point((w - lblLogo.Width) / 2, layout.Top);
         avatarRow.Location = new Point((w - avatarRow.Width) / 2, lblLogo.Bottom + 6);
         lblLogo.BringToFront();
         avatarRow.BringToFront();
 
-        int x = Math.Max(0, (pnlHost.ClientSize.Width - uc.Width) / 2);
-        int y = Math.Max(avatarRow.Bottom + 16, avatarRow.Bottom + gap + headerOffset / 2);
-        uc.Location = new Point(x, y);
+        var scroll = pnlHost.AutoScrollPosition;
+        uc.Location = new Point(Math.Max(0, (w - uc.Width) / 2) + scroll.X, layout.PanelTop + scroll.Y);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)

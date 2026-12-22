@@ -10,6 +10,32 @@ namespace auth.tests.unit;
 // Every rejection must happen before the (unreachable) database is touched.
 public sealed class GoogleAuthTests
 {
+    [Theory]
+    [InlineData("https://game.example", true)]
+    [InlineData("http://localhost:8080", true)]
+    [InlineData("http://127.0.0.1:8080", true)]
+    [InlineData("http://[::1]:8080", true)]
+    [InlineData("http://192.168.1.5:8080", false)]
+    [InlineData("http://localhost.example", false)]
+    [InlineData("http://127.0.0.1.example", false)]
+    public void GoogleTransport_RequiresHttpsOutsideLoopback(string url, bool allowed)
+    {
+        var uri = new Uri(url);
+        Assert.Equal(allowed, GoogleSignInTransport.IsAllowed(uri.Scheme, uri.Host));
+    }
+
+    [Theory]
+    [InlineData("""{"error":"invalid_client","error_description":"sensitive details"}""", "invalid_client")]
+    [InlineData("""{"error":"invalid_grant"}""", "invalid_grant")]
+    [InlineData("""{"error":"untrusted identifier"}""", "unknown")]
+    [InlineData("""{"error":42}""", "unknown")]
+    [InlineData("<html>Error</html>", "unknown")]
+    [InlineData("", "unknown")]
+    public void LogErrorCode_OnlyIncludesRecognizedOAuthCodes(string body, string expected)
+    {
+        Assert.Equal(expected, GoogleTokenClient.GetErrorCode(System.Text.Encoding.UTF8.GetBytes(body)));
+    }
+
     private static readonly GoogleLoginRequest Request =
         new("code", "verifier", "http://127.0.0.1:5000/", FakeGoogle.Nonce);
 

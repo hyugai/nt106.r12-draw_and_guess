@@ -2,6 +2,8 @@ name: Release Client
 
 on:
   push:
+    branches:
+      - dev
     tags:
       - "v*"
   workflow_dispatch:
@@ -12,10 +14,24 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  windows-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Test Windows client
+        run: dotnet test tests/client.tests -c Release
+
   release:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    needs: windows-tests
+    permissions:
+      contents: write
     runs-on: windows-latest
     env:
       REMOTE_SERVER_URL: https://draw-and-guess-server-ty96.onrender.com
@@ -76,6 +92,8 @@ jobs:
         run: |
           $notes = @"
           ## Windows Client Builds ($env:TAG)
+
+          Sign in with a game account or Google. Google sign-in requires a configured server and HTTPS when playing on another machine. A server on the same machine can use localhost over HTTP.
 
           Both archives are self-contained ``win-x64`` builds (no .NET runtime install required) compiled from the same commit with different built-in default server URLs. You can still override the URL at runtime with the ``DRAW_GUESS_SERVER_URL`` environment variable.
 

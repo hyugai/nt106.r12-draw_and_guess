@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using contracts.auth;
 using Microsoft.Extensions.Logging;
@@ -52,18 +53,47 @@ internal sealed class GoogleTokenClient(
 
         if ((int)response.StatusCode is >= 400 and < 500)
         {
-            // Google's error body names the cause (e.g. invalid_client), no secrets.
-            logger.LogWarning("Google rejected the authorization code: {Status} {Body}",
-                (int)response.StatusCode, await response.Content.ReadAsStringAsync(ct));
+            var error = GetErrorCode(await response.Content.ReadAsByteArrayAsync(ct));
+            logger.LogWarning("Google rejected the authorization code: {Status} {ErrorCode}",
+                (int)response.StatusCode, error);
             return null;
         }
 
         response.EnsureSuccessStatusCode();
 
-        var body = await response.Content.ReadFromJsonAsync<TokenResponse>(ct);
+        TokenResponse? body;
+        try
+        {
+            body = await response.Content.ReadFromJsonAsync<TokenResponse>(ct);
+        }
+        catch (JsonException)
+        {
+            throw new HttpRequestException("Google returned an unreadable token response.");
+        }
         return string.IsNullOrEmpty(body?.IdToken)
             ? null
             : await ValidateAsync(body.IdToken, request.Nonce, ct);
+    }
+
+    // Only known protocol codes may reach the logs. Descriptions can echo request data.
+    internal static string GetErrorCode(byte[] json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("error", out var error) &&
+                error.ValueKind == JsonValueKind.String &&
+                error.GetString() is "invalid_client" or "invalid_grant" or "invalid_request" or
+                    "unauthorized_client" or "unsupported_grant_type" or "invalid_scope" or
+                    "redirect_uri_mismatch" or "access_denied")
+                return error.GetString()!;
+        }
+        catch (JsonException)
+        {
+            // An intermediary can return HTML or an empty response.
+        }
+        return "unknown";
     }
 
     private async Task<GoogleIdentity?> ValidateAsync(
@@ -90,7 +120,7 @@ internal sealed class GoogleTokenClient(
 
         if (!result.IsValid)
         {
-            logger.LogWarning(result.Exception, "Google ID token is invalid.");
+            logger.LogWarning("Google ID token is invalid: {Reason}", result.Exception?.GetType().Name);
             if (result.Exception is SecurityTokenSignatureKeyNotFoundException)
                 _metadata.RequestRefresh();
             return null;

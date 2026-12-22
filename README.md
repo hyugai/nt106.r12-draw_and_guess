@@ -23,11 +23,11 @@ A real-time multiplayer drawing and guessing game built with **C# / .NET 10**, *
 
 **Prerequisites:** Git, .NET 10 SDK, Docker Engine / Desktop with Compose v2.
 
-1. Clone the repository and check out the release tag (or `dev`):
+1. Clone the repository and check out `dev` for Google sign-in, the eraser and Redo:
    ```bash
    git clone https://github.com/hyugai/nt106.r12-draw_and_guess.git
    cd nt106.r12-draw_and_guess
-   git checkout v1.0.0
+   git checkout dev
    ```
 
 2. Create a local `.env` file from [`.env.example`](.env.example) and set strong values (`JWT_SECRET` must be at least 32 UTF-8 bytes):
@@ -69,30 +69,26 @@ A real-time multiplayer drawing and guessing game built with **C# / .NET 10**, *
 
 #### Google sign-in (optional)
 
-The login screen's **Đăng nhập với Google** button opens the default browser; Google handles the password and, if the account has it turned on, 2-Step Verification. It stays off until the server has credentials:
+On the login screen, **Đăng nhập với Google** opens your default browser. The client checks `GET /api/auth/google/config` first. It disables the button if Google is unavailable and offers a retry after a temporary connection failure. Password login remains available.
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and configure the OAuth consent screen (user type **External**). While the app is in *Testing*, add every player's Gmail address under **Test users**.
-2. Create an **OAuth client ID** of type **Desktop app**. No redirect URI is needed.
-3. Give the client ID and secret to the server, then restart it:
-   - Docker Compose: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`.
-   - `dotnet watch` or Render: `Google__ClientId` and `Google__ClientSecret` environment variables.
+1. Create a [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app) in Google Cloud. Configure the consent screen for the intended audience. Draw & Guess requests only `openid email profile`. See [Google's testing rules for basic identity scopes](https://support.google.com/cloud/answer/15549945).
+2. Keep both credentials on the game server. For Docker Compose, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the private `.env` and run `docker compose up -d`. For Render or `dotnet watch`, use `Google__ClientId` and `Google__ClientSecret` and restart the server. Leaving either blank disables Google sign-in.
+3. Apply the `AddGoogleSubject` migration, including on existing password-only installations. Both deployment templates enable startup migrations by default.
+4. Use HTTPS for a server on another machine. A local server can use HTTP on `localhost` or a loopback IP. For a TLS-terminating proxy, restrict direct access to the backend and have the proxy replace forwarded headers. The server serves the public home page at `/` and the privacy policy at `/privacy`.
+5. Choose an account in the browser on the same PC within five minutes. After the browser returns to the temporary loopback callback, check that the game opens the lobby. Sign out, sign in again and verify the same player name and history.
 
-To let **any** Google account sign in, move the app out of *Testing*. Google first requires a public home page and privacy policy, which the server serves at `/` and `/privacy`:
+The game uses Google's stable subject identifier to find the player. A password account remains separate even if the email matches. Local and hosted databases have independent player histories. A sign-in transmits the authorization code and PKCE verifier to the game server. Use a trusted server and keep codes, callback URLs and tokens private.
 
-1. Deploy the server and check that both pages open in a browser.
-2. Under **Branding**, set the home page to `https://<server>/`, the privacy policy to `https://<server>/privacy`, and add `<server>` under **Authorized domains** (for Render, the full `<name>.onrender.com`). Do not upload a logo: that requires verification.
-3. Under **Audience**, choose **Publish app**.
-
-Clients need no configuration: they read the client ID from `GET /api/auth/google/config`, and the secret never leaves the server. The first sign-in creates an account named after the Google profile. It is never linked to an existing password account, even with the same email, because registration does not verify emails. The `AddGoogleSubject` migration must be applied (automatic with `Database__MigrateOnStartup=true`).
+To exercise the complete flow with simulated Google responses and a disposable PostgreSQL database, start Docker and run `dotnet test tests/server.tests --filter FullyQualifiedName~GoogleSignInFlowTests`. Windows client tests run with `dotnet test tests/client.tests`.
 
 #### Client (Local)
 
 **Option 1 — Prebuilt release (recommended, no .NET SDK required):**
 1. Download **`draw-and-guess-client-local-win-x64.zip`** from the [latest GitHub Release](https://github.com/hyugai/nt106.r12-draw_and_guess/releases/latest).
 2. Extract it and run `client.exe` — it defaults to `http://localhost:8080` (no environment variable required on the host PC).
-3. **Connecting from another PC on the same LAN:** allow inbound TCP port `8080` on the host machine's firewall, then set `DRAW_GUESS_SERVER_URL` on each player PC before launching:
+3. **Connecting from another PC on the same LAN** requires an HTTPS endpoint with a certificate trusted by each player PC for Google sign-in. Set the URL before launching the client.
    ```powershell
-   $env:DRAW_GUESS_SERVER_URL = "http://<HOST_LAN_IP>:8080"
+   $env:DRAW_GUESS_SERVER_URL = "https://<server-hostname>"
    .\client.exe
    ```
 
