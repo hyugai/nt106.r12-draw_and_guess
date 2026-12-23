@@ -92,4 +92,34 @@ public sealed class GameOverDialogTests
             Assert.Contains("210 điểm", labels);
         });
     }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.25f)]
+    [InlineData(1.5f)]
+    public void GameOverDialog_RankAndScoreFitOnOneLine_WhenTextIsScaled(float scale)
+    {
+        RunOnSta(() =>
+        {
+            using var dialog = new GameOverDialog(
+                [new PlayerScore(Guid.NewGuid(), "Anh_Nguyen_Hoang", 1200), new PlayerScore(Guid.NewGuid(), "test1", 105)],
+                Guid.NewGuid());
+            var labels = Descendants<Label>(dialog)
+                .Where(l => l.Text.StartsWith('#') || l.Text.EndsWith(" điểm"))
+                .ToList();
+            Assert.Equal(4, labels.Count);
+
+            foreach (var label in labels)
+                label.Font = new System.Drawing.Font(label.Font.FontFamily, label.Font.Size * scale, label.Font.Style);
+            dialog.CreateControl();
+            dialog.PerformLayout();
+
+            foreach (var label in labels)
+            {
+                var needed = TextRenderer.MeasureText(label.Text, label.Font, System.Drawing.Size.Empty, TextFormatFlags.NoPadding);
+                Assert.True(label.Width >= needed.Width, $"'{label.Text}': {label.Width} < {needed.Width}");
+                Assert.True(label.Parent!.ClientRectangle.Contains(label.Bounds), $"'{label.Text}' bị cắt");
+            }
+        });
+    }
 }

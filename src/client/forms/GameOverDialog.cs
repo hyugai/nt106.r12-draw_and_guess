@@ -44,7 +44,6 @@ internal sealed class GameOverDialog : Form
         var headerPanel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 60,
             BackColor = Color.Transparent
         };
 
@@ -52,7 +51,6 @@ internal sealed class GameOverDialog : Form
         {
             Text = "KẾT THÚC TRẬN ĐẤU",
             Dock = DockStyle.Top,
-            Height = 32,
             ForeColor = ThemePalette.Ink,
             Font = FontLoader.GetFont(15f, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleCenter
@@ -62,11 +60,15 @@ internal sealed class GameOverDialog : Form
         {
             Text = "Bảng xếp hạng chung cuộc",
             Dock = DockStyle.Top,
-            Height = 22,
             ForeColor = SubtitleInk,
             Font = FontLoader.GetFont(9.5f, FontStyle.Regular),
             TextAlign = ContentAlignment.MiddleCenter
         };
+
+        // Chiều cao theo font thực tế để không cắt mất dấu tiếng Việt khi DPI cao.
+        title.Height = title.PreferredHeight;
+        subtitle.Height = subtitle.PreferredHeight;
+        headerPanel.Height = title.Height + subtitle.Height + 6;
 
         headerPanel.Controls.Add(subtitle);
         headerPanel.Controls.Add(title);
@@ -179,16 +181,19 @@ internal sealed class GameOverDialog : Form
             Dock = DockStyle.Fill,
             BackColor = Color.Transparent
         };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 44f));
+        // Cột hạng và điểm tự giãn theo chữ để không bị xuống dòng khi Windows phóng to (DPI cao).
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50f));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 104f));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
         var rankLabel = new Label
         {
             Text = $"#{entry.Rank}",
-            Dock = DockStyle.Fill,
+            AutoSize = true,
+            MinimumSize = new Size(38, 0),
+            Anchor = AnchorStyles.None,
             ForeColor = rankInk,
             Font = FontLoader.GetFont(13f, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleCenter,
@@ -220,7 +225,8 @@ internal sealed class GameOverDialog : Form
         var scoreLabel = new Label
         {
             Text = $"{entry.Player.Score} điểm",
-            Dock = DockStyle.Fill,
+            AutoSize = true,
+            Anchor = AnchorStyles.Right,
             ForeColor = entry.Rank == 1 ? GoldInk : ThemePalette.BgDeep,
             Font = FontLoader.GetFont(11.5f, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleRight,
